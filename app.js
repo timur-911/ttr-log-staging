@@ -84,22 +84,32 @@ window.refreshCombinedAngles=refreshWorkspace;
 function resetLoginLogAccess(){
  canViewLoginLog=false;loginAuditWarning='';$('loginLogTab').hidden=true;if($('loginLog')){$('loginLog').hidden=true;$('loginLogBody').replaceChildren();$('loginLogStatus').textContent='';}$('loginLogWarning').textContent='';$('loginLogWarning').hidden=true;
 }
-async function initializeLoginAudit(){
- resetLoginLogAccess();
- const [logged,permission]=await Promise.allSettled([db.rpc('ttr_log_login'),db.rpc('ttr_can_view_login_log')]);
- if(leaving)return;
- if(logged.status==='rejected'||logged.value.error){loginAuditWarning='Login audit could not be recorded. Reload to retry.';$('loginLogWarning').textContent=loginAuditWarning;$('loginLogWarning').hidden=false;console.warn('TTR login audit write failed');}
- canViewLoginLog=permission.status==='fulfilled'&&!permission.value.error&&permission.value.data===true;
- $('loginLogTab').hidden=!canViewLoginLog;
- if(permission.status==='rejected'||permission.value.error){console.warn('TTR login audit access check failed');}
+let authCycle=0;
+function auditCurrent(cycle){return !leaving&&cycle===authCycle&&accessValidated;}
+async function recordLoginAudit(cycle){
+ try{const result=await db.rpc('ttr_log_login');if(result.error)throw result.error;
+  if(auditCurrent(cycle)){loginAuditWarning='';$('loginLogWarning').textContent='';$('loginLogWarning').hidden=true;}
+ }catch(e){if(auditCurrent(cycle)){loginAuditWarning='Login audit could not be recorded. Reload to retry.';$('loginLogWarning').textContent=loginAuditWarning;$('loginLogWarning').hidden=false;console.warn('TTR login audit write failed');}}
 }
-async function loadLoginLog(strict=false){
+async function checkLoginLogPermission(cycle){
+ const result=await db.rpc('ttr_can_view_login_log');
+ if(leaving||cycle!==authCycle)return false;
+ if(result.error)throw result.error;
+ canViewLoginLog=result.data===true;
+ $('loginLogTab').hidden=!canViewLoginLog;
+ return canViewLoginLog;
+}
+function launchLoginAudit(cycle){
+ void recordLoginAudit(cycle);
+ void checkLoginLogPermission(cycle).catch(()=>{if(auditCurrent(cycle)){canViewLoginLog=false;$('loginLogTab').hidden=true;console.warn('TTR login audit access check failed');}});
+}
+async function loadLoginLog(strict=false,permissionChecked=false){
  if(!canViewLoginLog||loginLogLoading)return;
  loginLogLoading=true;$('loginLogRefresh').disabled=true;$('loginLogStatus').textContent='Loading login history…';$('loginLogBody').replaceChildren();
  try{
-  const permission=await db.rpc('ttr_can_view_login_log');
+  if(!permissionChecked){const permission=await db.rpc('ttr_can_view_login_log');
   if(leaving)return;
-  if(permission.error||permission.data!==true){resetLoginLogAccess();if(permission.error&&strict)throw permission.error;location.replace(pageUrls.entry);return;}
+  if(permission.error||permission.data!==true){resetLoginLogAccess();if(permission.error&&strict)throw permission.error;location.replace(pageUrls.entry);return;}}
   const {data,error}=await db.from('login_log').select('id,email,role,logged_at').order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(500);
   if(leaving)return;
   if(error)throw error;
@@ -247,7 +257,7 @@ function resetReview(){editing=null;version=null;pendingId=null;for(const id of 
 function initForm(){let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-staging-context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=role!=='admin';}
 async function start(session){
  if(loading||leaving)return;
- loading=true;authView('initializing','Checking access…');
+ loading=true;const cycle=++authCycle;authView('initializing','Checking access…');resetLoginLogAccess();
  try{
   user=session.user;
   const {data,error}=await db.from('profiles').select('role').eq('user_id',user.id).single();
@@ -255,13 +265,16 @@ async function start(session){
   if(error||!data){clearDataCache();throw Error('Account has no TTR access. Ask the administrator to assign a role.');}
   role=data.role;activateDataCache();cacheUsed=false;
   // Normal page shell needs a verified profile; Login Log also needs its dedicated RPC.
-  if(page!=='loginLog'){accessValidated=true;showWorkspaceShell();}
-  await initializeLoginAudit();
+  if(page!=='loginLog'){accessValidated=true;showWorkspaceShell();launchLoginAudit(cycle);}
   if(leaving)return;
   if(page==='loginLog'){
-   if(!canViewLoginLog){location.replace(pageUrls.entry);return;}
+   const allowed=await checkLoginLogPermission(cycle);
+   if(leaving)return;
+   if(!allowed){location.replace(pageUrls.entry);return;}
    accessValidated=true;showWorkspaceShell();
-   await loadLoginLog(true);
+   await recordLoginAudit(cycle);
+   if(leaving)return;
+   await loadLoginLog(true,true);
    if(leaving||!canViewLoginLog)return;
   }else{
    const allowCache=['journal','dashboard','statistics'].includes(page);
@@ -290,7 +303,7 @@ async function start(session){
   channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
  }catch(e){authFailure(e);}finally{loading=false;}
 }
-$('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
+$('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
 if(page==='dashboard')$('dashRefresh').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));
 if(page==='entry'){$('day').onchange=$('table').onchange=()=>{$('individual').value=1;$('discipline').value='';context();};$('match').onchange=()=>{$('individual').value=1;$('discipline').value='';selectMatch();};$('discipline').onchange=()=>refreshChallengers();$('p2p').onchange=$('challenger').onchange=$('outcome').onchange=targetChange;$('decision').onchange=()=>{let d=decisions.find(x=>x.id===num('decision'));applyVisibilityRule(true);targetChange();};}
 if(page==='entry'){$('saveMatch').onclick=async()=>{try{if(!v('match')||!v('teamA')||!v('teamB')||v('teamA')===v('teamB')||!v('umpire')||!v('assistant')||v('umpire')===v('assistant'))throw Error('Select two different teams and officials.');let id=num('match');let {error}=await db.from('team_matches').update({team_a:v('teamA'),team_b:v('teamB'),umpire_id:num(num('individual')%2===0?'assistant':'umpire'),assistant_umpire_id:num(num('individual')%2===0?'umpire':'assistant')}).eq('id',id);if(error)throw error;invalidateScheduleCache();await loadRefs();context();status('Schedule updated.');}catch(e){status(e.message,true);}};}
@@ -331,7 +344,7 @@ if(page==='journal'){$('filterDate').onchange=$('filterTable').onchange=$('searc
 function download(content,name,mime){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function safe(x){return typeof x==='string'&&/^[\s]*[=+\-@]/.test(x)?"'"+x:x;}function csvCell(x){return '"'+String(safe(x)??'').replace(/"/g,'""')+'"';}
 async function exportData(kind){try{await loadReviews();let data=reviews.map(flat),header=Object.keys(data[0]||flat({}));if(kind==='csv')download('\ufeff'+[header.map(csvCell).join(','),...data.map(r=>header.map(k=>csvCell(r[k])).join(','))].join('\r\n'),'ttr-chengdu-2026.csv','text/csv;charset=utf-8');else if(kind==='json')download(JSON.stringify({competition:C,exported_at:new Date().toISOString(),reviews:data},null,2),'ttr-chengdu-2026.json','application/json');else{if(!window.XLSX)throw Error('Excel library unavailable. Use CSV or retry.');let wb=XLSX.utils.book_new();let add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),n.trim());add('Raw TTR Data',data.length?data:[Object.fromEntries(header.map(k=>[k,'']))]);add('Table 1',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===1)));add('Table 2',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===2)));add('Combined',summary(reviews));add('Service Angle',data.filter(r=>r.challenge_type_id===4));add('Service Hidden',data.filter(r=>r.challenge_type_id===5));XLSX.writeFile(wb,'ttr-chengdu-2026.xlsx');}status('Export prepared.');}catch(e){status(e.message,true);}}
-db.auth.onAuthStateChange?.((event,session)=>{if(user&&(event==='SIGNED_OUT'||(session&&session.user.id!==user.id))){clearDataCache();$('app').hidden=true;leaving=true;location.reload();}});
+db.auth.onAuthStateChange?.((event,session)=>{if(user&&(event==='SIGNED_OUT'||(session&&session.user.id!==user.id))){++authCycle;clearDataCache();$('app').hidden=true;leaving=true;location.reload();}});
 if(page==='export')for(let k of ['csv','json','xlsx'])$(k).onclick=()=>exportData(k);async function initializeAuth(){if(loading||leaving)return;authView('initializing');status('');try{const {data,error}=await db.auth.getSession();if(error)throw error;if(data?.session)await start(data.session);else{clearDataCache();user=null;authView('unauthenticated');}}catch(e){authFailure(e);}}
 $('authRetry').onclick=$('workspaceRetry').onclick=initializeAuth;
 initializeAuth();
