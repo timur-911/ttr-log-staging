@@ -1,6 +1,6 @@
 'use strict';
 const page=document.body.dataset.page;
-const perfLog=window.TTRPerf;perfLog.init(page);
+const perfLog=window.TTRPerf;perfLog.init(page);perfLog.mark('startup.appStart');
 const pageUrls={entry:'index.html',journal:'journal.html',dashboard:'dashboard.html',statistics:'statistics.html',export:'export.html',loginLog:'login-log.html'};
 const db=window.stagingDB;
 const C='chengdu-2026', $=id=>document.getElementById(id), v=id=>$(id).value, num=id=>v(id)===''?null:Number(v(id)), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -388,7 +388,11 @@ async function start(session){
    if(leaving||!canViewLoginLog)return;
   }else{
    const allowCache=['journal','dashboard','statistics'].includes(page);
-   if(!await fetchWorkspace(allowCache?'swr':false)||leaving)return;
+   const [dataResult,moduleResult]=await Promise.allSettled([fetchWorkspace(allowCache?'swr':false),perfLog.measure('startup.pageModules',()=>window.TTRResources.loadPage(page))]);
+   if(leaving)return;
+   if(dataResult.status==='rejected')throw dataResult.reason;
+   if(moduleResult.status==='rejected')throw moduleResult.reason;
+   if(!dataResult.value)return;
    if(page==='entry')initForm();
    const savedFilters=readFilters();
    if(page==='dashboard')window.restoreDashboardState?.(savedFilters);
