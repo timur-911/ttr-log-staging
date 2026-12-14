@@ -1,5 +1,6 @@
 'use strict';
 const page=document.body.dataset.page;
+const perfLog=window.TTRPerf;perfLog.init(page);
 const pageUrls={entry:'index.html',journal:'journal.html',dashboard:'dashboard.html',statistics:'statistics.html',export:'export.html',loginLog:'login-log.html'};
 const db=window.stagingDB;
 const C='chengdu-2026', $=id=>document.getElementById(id), v=id=>$(id).value, num=id=>v(id)===''?null:Number(v(id)), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -35,6 +36,7 @@ function showWorkspaceShell(){
  $('identity').textContent=`${user.email} · ${role} · Chengdu 2026`;
  workspaceView('loading');
  authView('authenticated');
+ perfLog.mark('navigation.ready');
  window.TTRResources.bind(document.querySelector('#app nav'),()=>accessValidated&&!leaving);
 }
 function authView(state,message=''){
@@ -80,7 +82,7 @@ function ensureReviewIndex(){
 }
 function reviewById(id){return lookup(reviews,id);}
 function getCategory(target,outcome){return outcome==='inconclusive'?categories[4]:!outcome?'':target==='official'?(outcome==='successful'?categories[1]:categories[0]):(outcome==='successful'?categories[2]:categories[3]);}
-async function rows(table,modify=q=>q){let all=[];for(let from=0;;from+=500){let {data,error}=await modify(db.from(table).select('*')).range(from,from+499);if(error)throw error;all.push(...data);if(data.length<500)return all;}}
+async function rows(table,modify=q=>q){let all=[];for(let from=0;;from+=500){let {data,error}=await perfLog.measure('db.request',()=>modify(db.from(table).select('*')).range(from,from+499),{table});if(error)throw error;all.push(...data);if(data.length<500)return all;}}
 let dataCache=null,cacheUsed=false;
 const staleDatasets=new Set();let swrTask=null,swrWarning='',swrUpdating=false;
 function cacheStorage(name){try{return window[name]}catch{return null}}
@@ -89,11 +91,13 @@ function activateDataCache(){dataCache?.close();const storage=cacheStorage('sess
 function invalidateReviewCache(){dataCache?.invalidate(window.TTRCache.reviews);}
 function invalidateScheduleCache(){dataCache?.invalidate(['team_matches',...window.TTRCache.reviews]);}
 async function dataset(table,modify,allowCache=false){
- if(!dataCache)return {data:await rows(table,modify),at:Date.now(),source:'network'};
- const value=await dataCache.get(table,()=>rows(table,modify),{force:!allowCache,allowStale:allowCache==='swr'});
- if(value.source==='cache')cacheUsed=true;
- if(value.stale)staleDatasets.add(table);
- return value;
+ const end=perfLog.begin('dataset',{table});
+ try{
+  const value=dataCache?await dataCache.get(table,()=>rows(table,modify),{force:!allowCache,allowStale:allowCache==='swr'}):{data:await rows(table,modify),at:Date.now(),source:'network'};
+  if(value.source==='cache')cacheUsed=true;
+  if(value.stale)staleDatasets.add(table);
+  end({source:value.stale?'stale':value.source,rows:value.data.length,outcome:'ok'});return value;
+ }catch(e){end({outcome:'error'});throw e;}
 }
 async function fetchRefs(allowCache=false){
  const read=(table,modify)=>dataset(table,modify,allowCache).then(x=>x.data);
@@ -116,7 +120,7 @@ let workspaceFetch=null,refreshPending=false;
 async function fetchWorkspace(allowCache=false,requireCombined=false){
  if(workspaceFetch)return workspaceFetch;
  const seq=++reviewLoadSequence;
- const task=(async()=>{
+ const task=perfLog.measure('workspace.fetch',async()=>{
   const [refsResult,reviewsResult]=await Promise.allSettled([fetchRefs(allowCache),fetchReviews(allowCache)]);
   if(leaving)return false;
   if(seq!==reviewLoadSequence)throw Error('Data changed during loading. Retry to obtain the latest data.');
@@ -126,7 +130,7 @@ async function fetchWorkspace(allowCache=false,requireCombined=false){
   const optional=page==='dashboard'?reviewsResult.value[2]:page==='statistics'?reviewsResult.value[1]:null;
   if(requireCombined&&optional?.status==='rejected')throw optional.reason;
   applyRefs(refsResult.value);applyReviews(reviewsResult.value);return true;
- })();
+ });
  workspaceFetch=task;
  try{return await task;}finally{if(workspaceFetch===task)workspaceFetch=null;}
 }
@@ -144,20 +148,20 @@ function revalidateWorkspace(){
  if(swrTask)return swrTask;
  if(leaving||!accessValidated||!workspaceReady||!staleDatasets.size)return Promise.resolve(false);
  const cycle=authCycle;
- swrUpdating=true;swrWarning='';freshnessNote();
+ swrUpdating=true;swrWarning='';freshnessNote();const finishSWR=perfLog.begin('workspace.swr');let swrOutcome='cancelled';
  const task=(async()=>{
   try{
    // Normal TTL mode: only expired/missing datasets reach the network.
    if(!await fetchWorkspace(true,true)||leaving||cycle!==authCycle)return false;
    if(combinedRefreshError())throw Error(combinedRefreshError());
-   staleDatasets.clear();render();
+   staleDatasets.clear();render();swrOutcome='ok';
    status('Updated · '+reviews.length+' saved reviews · '+(reviewsLoadedAt?.toLocaleTimeString()||''));
    return true;
   }catch(e){
-   if(!leaving&&cycle===authCycle){swrWarning='Background update failed. Last available data retained. Use Refresh. '+(e.message||'');}
+   swrOutcome='error';if(!leaving&&cycle===authCycle){swrWarning='Background update failed. Last available data retained. Use Refresh. '+(e.message||'');}
    return false;
   }finally{
-   if(cycle===authCycle&&!leaving){swrUpdating=false;freshnessNote();}
+   finishSWR({outcome:swrOutcome});if(cycle===authCycle&&!leaving){swrUpdating=false;freshnessNote();}
   }
  })();
  swrTask=task;
@@ -169,7 +173,7 @@ function refreshWorkspace(){
  if(manualRefreshTask)return manualRefreshTask;
  if(leaving)return Promise.resolve(false);
  const task=(async()=>{
-  refreshPending=true;
+  refreshPending=true;const finishRefresh=perfLog.begin('workspace.refresh');let refreshOutcome='cancelled';
   try{
    if(swrTask)await swrTask;
    if(leaving)return false;
@@ -178,8 +182,8 @@ function refreshWorkspace(){
    render();
    if(combinedRefreshError()){swrWarning='Combined refresh failed. Last available data retained. Use Refresh.';freshnessNote();throw Error(combinedRefreshError());}
    staleDatasets.clear();swrWarning='';freshnessNote();
-   status('Refreshed · '+reviews.length+' saved reviews');return true;
-  }catch(e){if(!leaving){swrWarning='Refresh failed. Last available data retained. Use Refresh. '+(e.message||'');freshnessNote();}throw e;}finally{refreshPending=false;}
+   status('Refreshed · '+reviews.length+' saved reviews');refreshOutcome='ok';return true;
+  }catch(e){refreshOutcome='error';if(!leaving){swrWarning='Refresh failed. Last available data retained. Use Refresh. '+(e.message||'');freshnessNote();}throw e;}finally{finishRefresh({outcome:refreshOutcome});refreshPending=false;}
  })();
  manualRefreshTask=task;
  void task.then(()=>{if(manualRefreshTask===task)manualRefreshTask=null;},()=>{if(manualRefreshTask===task)manualRefreshTask=null;});
@@ -193,12 +197,12 @@ function resetLoginLogAccess(){
 let authCycle=0;
 function auditCurrent(cycle){return !leaving&&cycle===authCycle&&accessValidated;}
 async function recordLoginAudit(cycle){
- try{const result=await db.rpc('ttr_log_login');if(result.error)throw result.error;
+ try{const result=await perfLog.measure('auth.audit',()=>db.rpc('ttr_log_login'));if(result.error)throw result.error;
   if(auditCurrent(cycle)){loginAuditWarning='';$('loginLogWarning').textContent='';$('loginLogWarning').hidden=true;}
  }catch(e){if(auditCurrent(cycle)){loginAuditWarning='Login audit could not be recorded. Reload to retry.';$('loginLogWarning').textContent=loginAuditWarning;$('loginLogWarning').hidden=false;console.warn('TTR login audit write failed');}}
 }
 async function checkLoginLogPermission(cycle){
- const result=await db.rpc('ttr_can_view_login_log');
+ const result=await perfLog.measure('auth.loginLogPermission',()=>db.rpc('ttr_can_view_login_log'));
  if(leaving||cycle!==authCycle)return false;
  if(result.error)throw result.error;
  canViewLoginLog=result.data===true;
@@ -213,10 +217,10 @@ async function loadLoginLog(strict=false,permissionChecked=false){
  if(!canViewLoginLog||loginLogLoading)return;
  loginLogLoading=true;$('loginLogRefresh').disabled=true;$('loginLogStatus').textContent='Loading login history…';$('loginLogBody').replaceChildren();
  try{
-  if(!permissionChecked){const permission=await db.rpc('ttr_can_view_login_log');
+  if(!permissionChecked){const permission=await perfLog.measure('auth.loginLogPermission',()=>db.rpc('ttr_can_view_login_log'));
   if(leaving)return;
   if(permission.error||permission.data!==true){resetLoginLogAccess();if(permission.error&&strict)throw permission.error;location.replace(pageUrls.entry);return;}}
-  const {data,error}=await db.from('login_log').select('id,email,role,logged_at').order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(500);
+  const {data,error}=await perfLog.measure('auth.loginLogRead',()=>db.from('login_log').select('id,email,role,logged_at').order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(500));
   if(leaving)return;
   if(error)throw error;
   const items=data||[];
@@ -366,7 +370,7 @@ async function start(session){
  loading=true;const cycle=++authCycle;authView('initializing','Checking access…');resetLoginLogAccess();
  try{
   user=session.user;
-  const {data,error}=await db.from('profiles').select('role').eq('user_id',user.id).single();
+  const {data,error}=await perfLog.measure('auth.profile',()=>db.from('profiles').select('role').eq('user_id',user.id).single());
   if(leaving)return;
   if(error||!data){clearDataCache();throw Error('Account has no TTR access. Ask the administrator to assign a role.');}
   role=data.role;activateDataCache();cacheUsed=false;staleDatasets.clear();swrWarning='';swrUpdating=false;freshnessNote();
@@ -398,6 +402,7 @@ async function start(session){
   if(leaving)return;
   workspaceView('ready');
   if(page!=='loginLog')render();
+  perfLog.mark('workspace.ready');perfLog.paint();
   if(page==='statistics')window.refreshAngleReportOnOpen?.();
   if(!$('status').classList.contains('error'))status(page==='loginLog'?'Connected':(cacheUsed?'Cached data · ':'Connected · ')+reviews.length+' saved reviews · '+(reviewsLoadedAt?.toLocaleTimeString()||''));
   if(page==='loginLog')return;
@@ -407,7 +412,7 @@ async function start(session){
   channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!swrUpdating&&!swrWarning&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
  }catch(e){authFailure(e);}finally{loading=false;}
 }
-$('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
+$('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{perfLog.nextAttempt();const {data,error}=await perfLog.measure('auth.signin',()=>db.auth.signInWithPassword({email,password}));if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
 if(page==='dashboard')$('dashRefresh').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));
 if(page==='entry'){$('day').onchange=$('table').onchange=()=>{$('individual').value=1;$('discipline').value='';context();};$('match').onchange=()=>{$('individual').value=1;$('discipline').value='';selectMatch();};$('discipline').onchange=()=>refreshChallengers();$('p2p').onchange=$('challenger').onchange=$('outcome').onchange=targetChange;$('decision').onchange=()=>{let d=decisions.find(x=>x.id===num('decision'));applyVisibilityRule(true);targetChange();};}
 if(page==='entry'){$('saveMatch').onclick=async()=>{try{if(!v('match')||!v('teamA')||!v('teamB')||v('teamA')===v('teamB')||!v('umpire')||!v('assistant')||v('umpire')===v('assistant'))throw Error('Select two different teams and officials.');let id=num('match');let {error}=await db.from('team_matches').update({team_a:v('teamA'),team_b:v('teamB'),umpire_id:num(num('individual')%2===0?'assistant':'umpire'),assistant_umpire_id:num(num('individual')%2===0?'umpire':'assistant')}).eq('id',id);if(error)throw error;invalidateScheduleCache();await loadRefs();context();status('Schedule updated.');}catch(e){status(e.message,true);}};}
@@ -457,15 +462,16 @@ function filterJournalRows(model,date,table,query){
  const search=query.toLowerCase();
  return model.rows.filter(({row,search:haystack})=>journalDateMatches(row,date)&&(!table||String(row.table_number)===table)&&(!search||haystack.includes(search)));
 }
-function render(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;const model=getJournalModel();syncJournalDates(model.dates);let data=filterJournalRows(model,v('filterDate'),v('filterTable'),v('search'));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'<th>Actions</th></tr></thead><tbody>'+data.map(({row:r,added,calling})=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?added:c[0]==='calling_official'?calling:r[c[0]])}</td>`).join('')+`<td>${role==='admin'||r.created_by===user?.id?`<button data-edit="${r.id}">Edit</button>`:''} ${role==='admin'?`<button data-delete="${r.id}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';}
+function render(){return perfLog.sync('render',renderContent);}
+function renderContent(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;const model=getJournalModel();syncJournalDates(model.dates);let data=perfLog.sync('journal.filter',()=>filterJournalRows(model,v('filterDate'),v('filterTable'),v('search')));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'<th>Actions</th></tr></thead><tbody>'+data.map(({row:r,added,calling})=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?added:c[0]==='calling_official'?calling:r[c[0]])}</td>`).join('')+`<td>${role==='admin'||r.created_by===user?.id?`<button data-edit="${r.id}">Edit</button>`:''} ${role==='admin'?`<button data-delete="${r.id}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';}
 function edit(id){let r=reviewById(id),m=matchBy(r?.match_id);if(!r||!m)return;resetReview();editing=id;version=r.updated_at;$('day').value=m.match_date;$('table').value=m.table_number;context();$('match').value=m.id;selectMatch();let fields={umpire:'umpire_id',assistant:'assistant_umpire_id',individual:'individual_match_number',discipline:'discipline',challenger:'challenger_id',subject:'subject_player_id',target:'challenge_target',caller:'calling_official',outcome:'outcome',angle:'measured_angle',height:'measured_height',game:'game_number',scoreA:'score_a',scoreB:'score_b',notes:'notes'};selectType(r.challenge_type_id,r.decision_id);$('discipline').value=r.discipline??'';refreshChallengers(false);for(let [a,b] of Object.entries(fields))if(a!=='subject'&&a!=='discipline')$(a).value=r[b]??'';if(r.challenge_type_id===5){$('visStrike').checked=r.visibility_aspect==='strike'||r.ball_strike_visibility!=null;$('visMinimum').checked=!$('visStrike').checked;const val=visibilityAspect()==='strike'?r.ball_strike_visibility:r.minimum_ball_visibility;$('visibility').value=val==null?'':Number(val).toFixed(2);$('visibility').readOnly=false;updateVisibilityLabel();applyVisibilityRule();}$('p2p').checked=r.challenge_target==='opponent';targetChange();if($('p2p').checked)$('subject').value=r.subject_player_id??'';renderMatchCount();$('saveReview').textContent='Update review';$('cancelEdit').hidden=false;tab('entry');}
 async function remove(id){if(swrTask)await swrTask;if(leaving)return;if(staleDatasets.size||swrWarning){status('Refresh data before deleting a review.',true);return;}if(!confirm('Permanently delete this review?'))return;let r=reviewById(id);if(!r)return status('Review no longer available. Refresh the journal.',true);let {data,error}=await db.from('ttr_reviews').delete().eq('id',id).eq('updated_at',r.updated_at).select('id');if(error||!data?.length)return status(error?.message||'Record changed or access denied.',true);invalidateReviewCache();await loadReviews();status('Review deleted.');}
 if(page==='journal'){$('journalTable').addEventListener('click',e=>{const b=e.target.closest('button[data-edit],button[data-delete]');if(!b||!workspaceReady||leaving)return;if(b.hasAttribute('data-edit'))location.assign(pageUrls.entry+'?edit='+encodeURIComponent(b.dataset.edit));else if(role==='admin')remove(b.dataset.delete).catch(e=>status(e.message,true));});$('filterDate').onchange=$('filterTable').onchange=$('search').oninput=render;$('reloadJournal').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));}if(page==='entry')$('refresh').onclick=async()=>{try{await loadRefs();context();await loadReviews();status('Refreshed.');}catch(e){status(e.message,true);}};
 function download(content,name,mime){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function safe(x){return typeof x==='string'&&/^[\s]*[=+\-@]/.test(x)?"'"+x:x;}function csvCell(x){return '"'+String(safe(x)??'').replace(/"/g,'""')+'"';}
 let exportBusy=false;
-async function exportData(kind){if(exportBusy||leaving||!workspaceReady)return;exportBusy=true;for(const k of ['csv','json','xlsx'])$(k).disabled=true;try{if(kind==='xlsx'){status('Loading Excel library…');await window.TTRResources.load('xlsx');}if(leaving)return;await loadReviews();if(leaving)return;let data=reviews.map(flat),header=Object.keys(data[0]||flat({}));if(kind==='csv')download('\ufeff'+[header.map(csvCell).join(','),...data.map(r=>header.map(k=>csvCell(r[k])).join(','))].join('\r\n'),'ttr-chengdu-2026.csv','text/csv;charset=utf-8');else if(kind==='json')download(JSON.stringify({competition:C,exported_at:new Date().toISOString(),reviews:data},null,2),'ttr-chengdu-2026.json','application/json');else{if(!window.XLSX)throw Error('Excel library unavailable. Use CSV or retry.');let wb=XLSX.utils.book_new();let add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),n.trim());add('Raw TTR Data',data.length?data:[Object.fromEntries(header.map(k=>[k,'']))]);add('Table 1',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===1)));add('Table 2',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===2)));add('Combined',summary(reviews));add('Service Angle',data.filter(r=>r.challenge_type_id===4));add('Service Hidden',data.filter(r=>r.challenge_type_id===5));XLSX.writeFile(wb,'ttr-chengdu-2026.xlsx');}status('Export prepared.');}catch(e){if(!leaving)status(e.message,true);}finally{exportBusy=false;for(const k of ['csv','json','xlsx'])$(k).disabled=false;}}
+async function exportData(kind){if(exportBusy||leaving||!workspaceReady)return;exportBusy=true;for(const k of ['csv','json','xlsx'])$(k).disabled=true;try{if(kind==='xlsx'){status('Loading Excel library…');await perfLog.measure('library.xlsx',()=>window.TTRResources.load('xlsx'));}if(leaving)return;await loadReviews();if(leaving)return;let data=reviews.map(flat),header=Object.keys(data[0]||flat({}));if(kind==='csv')download('\ufeff'+[header.map(csvCell).join(','),...data.map(r=>header.map(k=>csvCell(r[k])).join(','))].join('\r\n'),'ttr-chengdu-2026.csv','text/csv;charset=utf-8');else if(kind==='json')download(JSON.stringify({competition:C,exported_at:new Date().toISOString(),reviews:data},null,2),'ttr-chengdu-2026.json','application/json');else{if(!window.XLSX)throw Error('Excel library unavailable. Use CSV or retry.');let wb=XLSX.utils.book_new();let add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),n.trim());add('Raw TTR Data',data.length?data:[Object.fromEntries(header.map(k=>[k,'']))]);add('Table 1',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===1)));add('Table 2',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===2)));add('Combined',summary(reviews));add('Service Angle',data.filter(r=>r.challenge_type_id===4));add('Service Hidden',data.filter(r=>r.challenge_type_id===5));XLSX.writeFile(wb,'ttr-chengdu-2026.xlsx');}status('Export prepared.');}catch(e){if(!leaving)status(e.message,true);}finally{exportBusy=false;for(const k of ['csv','json','xlsx'])$(k).disabled=false;}}
 db.auth.onAuthStateChange?.((event,session)=>{if(user&&(event==='SIGNED_OUT'||(session&&session.user.id!==user.id))){++authCycle;clearDataCache();$('app').hidden=true;leaving=true;location.reload();}});
-if(page==='export')for(let k of ['csv','json','xlsx'])$(k).onclick=()=>exportData(k);async function initializeAuth(){if(loading||leaving)return;authView('initializing');status('');try{const {data,error}=await db.auth.getSession();if(error)throw error;if(data?.session)await start(data.session);else{clearDataCache();user=null;authView('unauthenticated');}}catch(e){authFailure(e);}}
+if(page==='export')for(let k of ['csv','json','xlsx'])$(k).onclick=()=>exportData(k);async function initializeAuth(){if(loading||leaving)return;perfLog.nextAttempt();authView('initializing');status('');try{const {data,error}=await perfLog.measure('auth.session',()=>db.auth.getSession());if(error)throw error;if(data?.session)await start(data.session);else{clearDataCache();user=null;authView('unauthenticated');}}catch(e){authFailure(e);}}
 $('authRetry').onclick=$('workspaceRetry').onclick=initializeAuth;
 initializeAuth();
