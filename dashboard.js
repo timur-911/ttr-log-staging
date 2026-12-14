@@ -8,6 +8,12 @@
  const number=x=>x===null?'—':String(x);
  let all=[],native=[],matches=[],loadedAt=null,combined=[],combinedLoadedAt=null,combinedError='',activeTheme='aspect',scopedAngles=[];
  const themeSelections={umpire:'',aspect:'',team:'',player:''};
+ const filterIds=['dashDay','dashTable','dashTarget','dashAngleSource','dashAspectFilter','dashSliceRows','dashSliceCols','sliceChartMode','sliceChartMeasure','sliceChartAspect','sliceChartRow','sliceChartSeries','sliceChartMetric','sliceChartStyle','labMeasure','labGroup'];
+ let pendingState=null;
+ function restoreSelect(id){const el=$(id),value=pendingState?.values?.[id];if(typeof value==='string'&&[...el.options].some(o=>o.value===value))el.value=value;}
+ window.captureDashboardState=()=>({theme:activeTheme,entities:{...themeSelections},values:Object.fromEntries(filterIds.map(id=>[id,$(id).value]))});
+ window.restoreDashboardState=state=>{if(!state||typeof state!=='object')return;pendingState=state;if(Object.hasOwn(themeDefs,state.theme))activeTheme=state.theme;for(const k of Object.keys(themeSelections))if(typeof state.entities?.[k]==='string')themeSelections[k]=state.entities[k];for(const id of filterIds)restoreSelect(id);};
+ 
  const themeDefs={umpire:{label:'Umpire',dimension:'official',entity:'Calling official',outcome:'internal'},aspect:{label:'Aspect',dimension:'aspect',entity:'Challenge aspect',outcome:'external'},team:{label:'Team',dimension:'team',entity:'Challenger team',outcome:'external'},player:{label:'Player',dimension:'challenger',entity:'Challenger',outcome:'external'}};
 
  const barTables=new Set(['dashThemeSummary','dashThemeAspects','dashSliceTable','dashDaily','dashAspects','dashOfficials','dashP2P','dashPlayers','labBins','labGroups','labQuartileGroups','dashQuality']);
@@ -53,7 +59,7 @@
 
  function renderAspectExplorer(rows){
   const aspect=$('dashAspectFilter'),previous=aspect.value,values=[...new Set(all.map(r=>r.aspect))].sort();
-  if([...aspect.options].map(o=>o.value).join('|')!==['',...values].join('|')){aspect.replaceChildren(new Option('All aspects',''),...values.map(x=>new Option(x,x)));aspect.value=values.includes(previous)?previous:'';}
+  if([...aspect.options].map(o=>o.value).join('|')!==['',...values].join('|')){aspect.replaceChildren(new Option('All aspects',''),...values.map(x=>new Option(x,x)));aspect.value=values.includes(previous)?previous:'';}restoreSelect('dashAspectFilter');
   const row=$('dashSliceRows').value,col=$('dashSliceCols').value;
   const t=A.crossTab(rows,row,col,aspect.value);
   $('dashSliceNote').textContent=t.total+' reviews · '+([row,col].some(x=>['official','internal'].includes(x))?'P2U only; P2P excluded.':'All selected targets.')+' Counts, not rates.';
@@ -86,13 +92,13 @@
   const mode=$('sliceChartMode').value,measure=mode==='measure'?$('sliceChartMeasure').value:'',row=$('sliceChartRow').value,series=$('sliceChartSeries').value;
   $('sliceMeasureWrap').hidden=!measure;
   const aspect=$('sliceChartAspect'),prior=aspect.value,aspects=[...new Set(all.map(r=>r.aspect))].sort();
-  if([...aspect.options].map(o=>o.value).join('|')!==['',...aspects].join('|')){aspect.replaceChildren(new Option('All aspects',''),...aspects.map(x=>new Option(x,x)));aspect.value=aspects.includes(prior)?prior:'';}
+  if([...aspect.options].map(o=>o.value).join('|')!==['',...aspects].join('|')){aspect.replaceChildren(new Option('All aspects',''),...aspects.map(x=>new Option(x,x)));aspect.value=aspects.includes(prior)?prior:'';}restoreSelect('sliceChartAspect');
   $('sliceAspectWrap').hidden=!!measure;
   const metricEl=$('sliceChartMetric'),metricOptions=measure?[['count','Measured count'],['legal','Legal count'],['fault','Fault count'],['faultRate','Fault share (%)'],['mean','Mean'],['median','Median'],['margin','Mean signed legal margin']]:[['count','Challenge count']];
-  if([...metricEl.options].map(o=>o.value).join('|')!==metricOptions.map(x=>x[0]).join('|')){const prev=metricEl.value;metricEl.replaceChildren(...metricOptions.map(([v,l])=>new Option(l,v)));metricEl.value=metricOptions.some(x=>x[0]===prev)?prev:'count';}
+  if([...metricEl.options].map(o=>o.value).join('|')!==metricOptions.map(x=>x[0]).join('|')){const prev=metricEl.value;metricEl.replaceChildren(...metricOptions.map(([v,l])=>new Option(l,v)));metricEl.value=metricOptions.some(x=>x[0]===prev)?prev:'count';}restoreSelect('sliceChartMetric');
   const metric=metricEl.value,additive=['count','legal','fault'].includes(metric),styleEl=$('sliceChartStyle');
   const styles=additive?[['grouped','Grouped bars'],['stacked','Stacked bars'],...(metric==='count'?[['share','100% stacked bars']]:[])]:[['grouped','Grouped bars']];
-  if([...styleEl.options].map(o=>o.value).join('|')!==styles.map(x=>x[0]).join('|')){const prev=styleEl.value;styleEl.replaceChildren(...styles.map(([v,l])=>new Option(l,v)));styleEl.value=styles.some(x=>x[0]===prev)?prev:'grouped';}
+  if([...styleEl.options].map(o=>o.value).join('|')!==styles.map(x=>x[0]).join('|')){const prev=styleEl.value;styleEl.replaceChildren(...styles.map(([v,l])=>new Option(l,v)));styleEl.value=styles.some(x=>x[0]===prev)?prev:'grouped';}restoreSelect('sliceChartStyle');
   const style=styleEl.value,share=style==='share',data=A.sliceChartData(measure==='angle'?scopedAngles:rows,{row,series,aspect:measure?'':aspect.value,measure,metric,share});
   const host=$('sliceChartPlot'),legend=$('sliceChartLegend'),note=$('sliceChartNote'),axis=$('sliceChartAxis');
   host.replaceChildren();legend.replaceChildren();axis.textContent='';$('sliceChartValues').replaceChildren();
@@ -176,7 +182,7 @@
   $('dashQualityStatus').classList.toggle('error',issues>0);
   table('dashQuality',[['name','Validation check'],['count','Flagged records']],q);
  }
- window.renderTTRDashboard=(input)=>{native=A.normalizeReviews(input.reviews,input.matches,input.officials,input.players,input.types,input.entries||[]);combined=A.normalizeObservations(input.combinedObservations||[],input.types);all=$('dashAngleSource').value==='combined'?combined:native;matches=input.matches;loadedAt=input.loadedAt;combinedLoadedAt=input.combinedObservationsLoadedAt;combinedError=input.combinedObservationsError||'';const el=$('dashDay'),prior=el.value,days=[...new Set([...matches.map(m=>m.match_date),...all.map(r=>r.day)].filter(Boolean))].sort();if([...el.options].map(o=>o.value).join('|')!==['',...days].join('|')){el.replaceChildren(new Option('All dates',''),...days.map(d=>new Option(d,d)));el.value=days.includes(prior)?prior:'';}render();};
+ window.renderTTRDashboard=(input)=>{native=A.normalizeReviews(input.reviews,input.matches,input.officials,input.players,input.types,input.entries||[]);combined=A.normalizeObservations(input.combinedObservations||[],input.types);all=$('dashAngleSource').value==='combined'?combined:native;matches=input.matches;loadedAt=input.loadedAt;combinedLoadedAt=input.combinedObservationsLoadedAt;combinedError=input.combinedObservationsError||'';const el=$('dashDay'),prior=el.value,days=[...new Set([...matches.map(m=>m.match_date),...all.map(r=>r.day)].filter(Boolean))].sort();if([...el.options].map(o=>o.value).join('|')!==['',...days].join('|')){el.replaceChildren(new Option('All dates',''),...days.map(d=>new Option(d,d)));el.value=days.includes(prior)?prior:'';}restoreSelect('dashDay');render();pendingState=null;};
 
  const themeTabs=[...document.querySelectorAll('[data-dash-theme]')];
  function selectTheme(tab){

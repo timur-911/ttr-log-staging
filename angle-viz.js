@@ -79,6 +79,10 @@ function drawBars(host,rows,metric,mu,band=''){
  }
  row.append(name,track,value);rowGroup.append(row);}
 }
+const angleStateIds=['angleSource','angleOfficial','angleRange','angleTarget','angleView','angleBarMetric','angleFaultBand'];
+let pendingAngleState=null;
+window.captureAngleState=()=>({values:Object.fromEntries(angleStateIds.map(id=>[id,$(id).value])),includeP2P:$('angleIncludeP2P').checked});
+window.restoreAngleState=state=>{pendingAngleState=state||{};for(const id of angleStateIds){const el=$(id),v=state?.values?.[id];if(v!=='upload'&&[...el.options].some(o=>o.value===v))el.value=v;}};
 function draw(){
  const host=$('anglePlot'),list=$('angleList'),detail=$('angleDetail');if(!host)return;
  const mode=$('angleSource').value,source=currentSource();
@@ -87,7 +91,7 @@ function draw(){
  if(!reportBusy&&!combinedBusy){$('angleRefresh').textContent=mode==='combined'?'Refresh combined data':mode==='live'?'Refresh TTR Log data':'Refresh Google Sheets data';$('angleRefresh').disabled=false;}
  const target=$('angleTarget').value,officialEl=$('angleOfficial'),old=officialEl.value;
  const names=[...new Set(source.filter(d=>(!target||d.target===target)&&d.official).map(d=>d.official))].sort((a,b)=>a.localeCompare(b));
- if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}
+ if([...officialEl.options].map(o=>o.value).join('|')!==['',...names].join('|')){officialEl.replaceChildren(new Option('All officials',''),...names.map(n=>new Option(n,n)));officialEl.value=names.includes(old)?old:'';}if(pendingAngleState){const prior=pendingAngleState.values?.angleOfficial;if(names.includes(prior))officialEl.value=prior;pendingAngleState=null;}
  officialEl.disabled=target==='opponent';
  const barView=$('angleView').value==='bars',metric=$('angleBarMetric').value;
  const band=$('angleFaultBand').value;
