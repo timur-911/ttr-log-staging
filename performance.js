@@ -2,11 +2,11 @@
 (function(root){
  const perf=root.performance, clock=()=>perf?.now?.()??Date.now(), LIMIT=500, HISTORY=40, KEY='ttr-perf-v1';
  const allowedPages=new Set(['entry','journal','dashboard','statistics','export','loginLog']);
- const allowedNames=new Set(['auth.session','auth.profile','auth.signin','auth.audit','auth.loginLogPermission','auth.loginLogRead','navigation.ready','workspace.ready','workspace.paint','workspace.fetch','workspace.refresh','workspace.swr','render','journal.filter','dataset','db.request','library.pdf','library.xlsx','realtime.subscribe','startup.appStart','startup.pageModules']);
+ const allowedNames=new Set(['auth.session','auth.profile','auth.signin','auth.audit','auth.loginLogPermission','auth.loginLogRead','navigation.ready','workspace.ready','workspace.paint','workspace.fetch','workspace.refresh','workspace.swr','render','journal.filter','dataset','db.request','library.pdf','library.xlsx','realtime.subscribe','startup.appStart','startup.pageModules','startup.module']);
  const tables=new Set(['teams','players','officials','challenge_types','review_decisions','competition_entries','team_matches','ttr_reviews','ttr_analytics_angle_observations','ttr_analytics_observations']);
  let page='unknown', events=[], dropped=0, saved=false, attempt=0;
  const round=x=>Math.round(Math.max(0,x)*100)/100;
- function meta(m={}){const o={};if(tables.has(m.table))o.table=m.table;if(['cache','network','stale'].includes(m.source))o.source=m.source;if(['ok','error','cancelled'].includes(m.outcome))o.outcome=m.outcome;if(Number.isSafeInteger(m.rows)&&m.rows>=0)o.rows=m.rows;if(Number.isSafeInteger(m.attempt)&&m.attempt>=0)o.attempt=m.attempt;return o;}
+ function meta(m={}){const o={};if(['schedule-import.js','dashboard-bundle.js','statistics-bundle.js','d3'].includes(m.asset))o.asset=m.asset;if(['none','network','initialization','timeout'].includes(m.reason))o.reason=m.reason;if(tables.has(m.table))o.table=m.table;if(['cache','network','stale'].includes(m.source))o.source=m.source;if(['ok','error','cancelled'].includes(m.outcome))o.outcome=m.outcome;if(Number.isSafeInteger(m.rows)&&m.rows>=0)o.rows=m.rows;if(Number.isSafeInteger(m.attempt)&&m.attempt>=0)o.attempt=m.attempt;return o;}
  function add(name,start,end,m){if(!allowedNames.has(name))return;try{const e={name,startMs:round(start),durationMs:round(end-start),...meta(m)};if(events.length>=LIMIT){events.shift();dropped++;}events.push(e);}catch{}}
  function begin(name,m){const start=clock(),a=attempt;let done=false;return extra=>{if(done)return;done=true;add(name,start,clock(),{...m,...extra,attempt:a});};}
  async function measure(name,fn,m){const end=begin(name,m);try{const value=await fn();end({outcome:value?.error?'error':'ok'});return value;}catch(e){end({outcome:'error'});throw e;}}
@@ -15,7 +15,7 @@
  function paint(){const a=attempt;if(typeof root.requestAnimationFrame==='function')root.requestAnimationFrame(()=>root.requestAnimationFrame(()=>{if(a===attempt&&!root.document?.hidden)mark('workspace.paint');}));}
  function nav(){try{const n=perf?.getEntriesByType?.('navigation')?.[0];if(!n)return null;return {type:['navigate','reload','back_forward','prerender'].includes(n.type)?n.type:'unknown',responseEndMs:round(n.responseEnd),domContentLoadedMs:round(n.domContentLoadedEventEnd),loadEndMs:round(n.loadEventEnd),transferBytes:n.transferSize||0};}catch{return null;}}
  // Allowlist static asset identities only. Never retain API URLs, query strings or extension URLs.
- const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js']);
+ const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js','dashboard-bundle.js','statistics-bundle.js']);
  const externalAssets=new Map([
   ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','supabase-js'],
   ['https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js','d3'],
@@ -36,7 +36,7 @@
    }).slice(0,100);
   }catch{return [];}
  }
- function snapshot(){return {schema:2,version:'0.9.0-rc9',page,attempt,clock:'milliseconds since navigation start',navigation:nav(),resources:resources(),events:events.map(x=>({...x})),dropped};}
+ function snapshot(){return {schema:3,version:'0.9.0-rc10',page,attempt,clock:'milliseconds since navigation start',navigation:nav(),resources:resources(),events:events.map(x=>({...x})),dropped};}
  function history(){try{const h=JSON.parse(root.sessionStorage.getItem(KEY)||'[]');return Array.isArray(h)?h.slice(-HISTORY):[];}catch{return [];}}
  function save(){if(saved)return;saved=true;try{const h=history();h.push(snapshot());root.sessionStorage.setItem(KEY,JSON.stringify(h.slice(-HISTORY)));}catch{}}
  function clear(){events=[];dropped=0;try{root.sessionStorage.removeItem(KEY);}catch{}}
