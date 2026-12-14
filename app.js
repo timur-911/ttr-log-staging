@@ -53,6 +53,7 @@ function opts(id,items,selected='',placeholder='Select…'){let el=$(id);el.repl
 function name(list,id){return list.find(x=>String(x.id)===String(id))?.name??''}function matchBy(id){return matches.find(x=>String(x.id)===String(id))}function typeLabel(id){return types.find(x=>x.id===id)?.label??''}function decisionLabel(id){return decisions.find(x=>x.id===id)?.label??''}function getCategory(target,outcome){return outcome==='inconclusive'?categories[4]:!outcome?'':target==='official'?(outcome==='successful'?categories[1]:categories[0]):(outcome==='successful'?categories[2]:categories[3]);}
 async function rows(table,modify=q=>q){let all=[];for(let from=0;;from+=500){let {data,error}=await modify(db.from(table).select('*')).range(from,from+499);if(error)throw error;all.push(...data);if(data.length<500)return all;}}
 let dataCache=null,cacheUsed=false;
+const staleDatasets=new Set();let swrTask=null,swrWarning='',swrUpdating=false;
 function cacheStorage(name){try{return window[name]}catch{return null}}
 function clearDataCache(){dataCache?.close();dataCache=null;window.TTRCache.purge(cacheStorage('sessionStorage'));}
 function activateDataCache(){dataCache?.close();const storage=cacheStorage('sessionStorage'),signals=cacheStorage('localStorage'),environment='staging';window.TTRCache.retainScope(storage,environment,C,user.id,role);dataCache=window.TTRCache.create({storage,signals,environment,competition:C,userId:user.id,role});}
@@ -60,8 +61,9 @@ function invalidateReviewCache(){dataCache?.invalidate(window.TTRCache.reviews);
 function invalidateScheduleCache(){dataCache?.invalidate(['team_matches',...window.TTRCache.reviews]);}
 async function dataset(table,modify,allowCache=false){
  if(!dataCache)return {data:await rows(table,modify),at:Date.now(),source:'network'};
- const value=await dataCache.get(table,()=>rows(table,modify),{force:!allowCache});
+ const value=await dataCache.get(table,()=>rows(table,modify),{force:!allowCache,allowStale:allowCache==='swr'});
  if(value.source==='cache')cacheUsed=true;
+ if(value.stale)staleDatasets.add(table);
  return value;
 }
 async function fetchRefs(allowCache=false){
@@ -82,7 +84,7 @@ async function fetchReviews(allowCache=false){return Promise.allSettled([dataset
 function applyReviews([native,combined,unified]){if(native.status==='rejected')throw native.reason;reviews=native.value.data;reviewsLoadedAt=new Date(native.value.at);if(page==='statistics'&&combined.status==='fulfilled'){combinedAngles=combined.value.data;combinedAnglesLoadedAt=new Date(combined.value.at);combinedAnglesError='';}else if(page==='statistics'){combinedAnglesError='Combined source refresh failed; '+(combinedAngles===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined angle refresh failed',combined.reason?.message);}if(page==='dashboard'&&unified.status==='fulfilled'){combinedObservations=unified.value.data;combinedObservationsLoadedAt=new Date(unified.value.at);combinedObservationsError='';}else if(page==='dashboard'){combinedObservationsError='Combined Dashboard refresh failed; '+(combinedObservations===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined Dashboard refresh failed',unified.reason?.message);}}
 async function loadReviews(allowCache=false,renderNow=true){const seq=++reviewLoadSequence;const result=await fetchReviews(allowCache);if(leaving||seq!==reviewLoadSequence)return;applyReviews(result);if(renderNow)render();}
 let workspaceFetch=null,refreshPending=false;
-async function fetchWorkspace(allowCache=false){
+async function fetchWorkspace(allowCache=false,requireCombined=false){
  if(workspaceFetch)return workspaceFetch;
  const seq=++reviewLoadSequence;
  const task=(async()=>{
@@ -92,15 +94,67 @@ async function fetchWorkspace(allowCache=false){
   if(refsResult.status==='rejected')throw refsResult.reason;
   if(reviewsResult.status==='rejected')throw reviewsResult.reason;
   if(reviewsResult.value[0].status==='rejected')throw reviewsResult.value[0].reason;
+  const optional=page==='dashboard'?reviewsResult.value[2]:page==='statistics'?reviewsResult.value[1]:null;
+  if(requireCombined&&optional?.status==='rejected')throw optional.reason;
   applyRefs(refsResult.value);applyReviews(reviewsResult.value);return true;
  })();
  workspaceFetch=task;
  try{return await task;}finally{if(workspaceFetch===task)workspaceFetch=null;}
 }
-async function refreshWorkspace(){
- if(refreshPending||leaving)return;
- refreshPending=true;cacheUsed=false;
- try{if(await fetchWorkspace(false)){render();status('Refreshed · '+reviews.length+' saved reviews');}}finally{refreshPending=false;}
+function freshnessNote(){
+ const el=$('dataFreshness');if(!el)return;
+ const messages=[];
+ if(swrUpdating)messages.push('Showing cached data · Updating data…');
+ if(swrWarning)messages.push(swrWarning);
+ if(staleDatasets.size&&!swrUpdating&&!swrWarning)messages.push('Cached data · Refresh recommended.');
+ el.textContent=messages.join(' ');el.hidden=!messages.length;
+ el.classList.toggle('error',Boolean(swrWarning));
+}
+function combinedRefreshError(){return page==='dashboard'?combinedObservationsError:page==='statistics'?combinedAnglesError:'';}
+function revalidateWorkspace(){
+ if(swrTask)return swrTask;
+ if(leaving||!accessValidated||!workspaceReady||!staleDatasets.size)return Promise.resolve(false);
+ const cycle=authCycle;
+ swrUpdating=true;swrWarning='';freshnessNote();
+ const task=(async()=>{
+  try{
+   // Normal TTL mode: only expired/missing datasets reach the network.
+   if(!await fetchWorkspace(true,true)||leaving||cycle!==authCycle)return false;
+   if(combinedRefreshError())throw Error(combinedRefreshError());
+   staleDatasets.clear();render();
+   status('Updated · '+reviews.length+' saved reviews · '+(reviewsLoadedAt?.toLocaleTimeString()||''));
+   return true;
+  }catch(e){
+   if(!leaving&&cycle===authCycle){swrWarning='Background update failed. Last available data retained. Use Refresh. '+(e.message||'');}
+   return false;
+  }finally{
+   if(cycle===authCycle&&!leaving){swrUpdating=false;freshnessNote();}
+  }
+ })();
+ swrTask=task;
+ void task.finally(()=>{if(swrTask===task)swrTask=null;});
+ return task;
+}
+let manualRefreshTask=null;
+function refreshWorkspace(){
+ if(manualRefreshTask)return manualRefreshTask;
+ if(leaving)return Promise.resolve(false);
+ const task=(async()=>{
+  refreshPending=true;
+  try{
+   if(swrTask)await swrTask;
+   if(leaving)return false;
+   cacheUsed=false;
+   if(!await fetchWorkspace(false,true)||leaving)return false;
+   render();
+   if(combinedRefreshError()){swrWarning='Combined refresh failed. Last available data retained. Use Refresh.';freshnessNote();throw Error(combinedRefreshError());}
+   staleDatasets.clear();swrWarning='';freshnessNote();
+   status('Refreshed · '+reviews.length+' saved reviews');return true;
+  }catch(e){if(!leaving){swrWarning='Refresh failed. Last available data retained. Use Refresh. '+(e.message||'');freshnessNote();}throw e;}finally{refreshPending=false;}
+ })();
+ manualRefreshTask=task;
+ void task.then(()=>{if(manualRefreshTask===task)manualRefreshTask=null;},()=>{if(manualRefreshTask===task)manualRefreshTask=null;});
+ return task;
 }
 window.refreshCombinedAngles=refreshWorkspace;
 
@@ -286,7 +340,7 @@ async function start(session){
   const {data,error}=await db.from('profiles').select('role').eq('user_id',user.id).single();
   if(leaving)return;
   if(error||!data){clearDataCache();throw Error('Account has no TTR access. Ask the administrator to assign a role.');}
-  role=data.role;activateDataCache();cacheUsed=false;
+  role=data.role;activateDataCache();cacheUsed=false;staleDatasets.clear();swrWarning='';swrUpdating=false;freshnessNote();
   // Normal page shell needs a verified profile; Login Log also needs its dedicated RPC.
   if(page!=='loginLog'){accessValidated=true;showWorkspaceShell();launchLoginAudit(cycle);}
   if(leaving)return;
@@ -301,7 +355,7 @@ async function start(session){
    if(leaving||!canViewLoginLog)return;
   }else{
    const allowCache=['journal','dashboard','statistics'].includes(page);
-   if(!await fetchWorkspace(allowCache)||leaving)return;
+   if(!await fetchWorkspace(allowCache?'swr':false)||leaving)return;
    if(page==='entry')initForm();
    const savedFilters=readFilters();
    if(page==='dashboard')window.restoreDashboardState?.(savedFilters);
@@ -318,9 +372,10 @@ async function start(session){
   if(page==='statistics')window.refreshAngleReportOnOpen?.();
   if(!$('status').classList.contains('error'))status(page==='loginLog'?'Connected':(cacheUsed?'Cached data · ':'Connected · ')+reviews.length+' saved reviews · '+(reviewsLoadedAt?.toLocaleTimeString()||''));
   if(page==='loginLog')return;
+  if(staleDatasets.size)void revalidateWorkspace();
   if(channel)await db.removeChannel(channel);
   if(leaving)return;
-  channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
+  channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!swrUpdating&&!swrWarning&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
  }catch(e){authFailure(e);}finally{loading=false;}
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
@@ -359,7 +414,7 @@ function journalDateMatches(row,selected){return !selected||row.match_date===sel
 function journalCallingOfficial(r){return r.challenge_target==='opponent'?'P2P':r.calling_official==='U'||r.calling_official==='AU'?r.calling_official:'Unknown';}
 function render(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;syncJournalDates();let data=reviews.map(flat).filter(r=>journalDateMatches(r,v('filterDate'))&&(!v('filterTable')||String(r.table_number)===v('filterTable'))&&(!v('search')||Object.values(r).join(' ').toLowerCase().includes(v('search').toLowerCase())));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'<th>Actions</th></tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?journalAddedTime(r.created_at):c[0]==='calling_official'?journalCallingOfficial(r):r[c[0]])}</td>`).join('')+`<td>${role==='admin'||r.created_by===user?.id?`<button data-edit="${r.id}">Edit</button>`:''} ${role==='admin'?`<button data-delete="${r.id}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';$('journalTable').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>location.assign(pageUrls.entry+'?edit='+encodeURIComponent(b.dataset.edit)));$('journalTable').querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>remove(b.dataset.delete));}
 function edit(id){let r=reviews.find(x=>x.id===id),m=matchBy(r?.match_id);if(!r||!m)return;resetReview();editing=id;version=r.updated_at;$('day').value=m.match_date;$('table').value=m.table_number;context();$('match').value=m.id;selectMatch();let fields={umpire:'umpire_id',assistant:'assistant_umpire_id',individual:'individual_match_number',discipline:'discipline',challenger:'challenger_id',subject:'subject_player_id',target:'challenge_target',caller:'calling_official',outcome:'outcome',angle:'measured_angle',height:'measured_height',game:'game_number',scoreA:'score_a',scoreB:'score_b',notes:'notes'};selectType(r.challenge_type_id,r.decision_id);$('discipline').value=r.discipline??'';refreshChallengers(false);for(let [a,b] of Object.entries(fields))if(a!=='subject'&&a!=='discipline')$(a).value=r[b]??'';if(r.challenge_type_id===5){$('visStrike').checked=r.visibility_aspect==='strike'||r.ball_strike_visibility!=null;$('visMinimum').checked=!$('visStrike').checked;const val=visibilityAspect()==='strike'?r.ball_strike_visibility:r.minimum_ball_visibility;$('visibility').value=val==null?'':Number(val).toFixed(2);$('visibility').readOnly=false;updateVisibilityLabel();applyVisibilityRule();}$('p2p').checked=r.challenge_target==='opponent';targetChange();if($('p2p').checked)$('subject').value=r.subject_player_id??'';renderMatchCount();$('saveReview').textContent='Update review';$('cancelEdit').hidden=false;tab('entry');}
-async function remove(id){if(!confirm('Permanently delete this review?'))return;let r=reviews.find(x=>x.id===id);let {data,error}=await db.from('ttr_reviews').delete().eq('id',id).eq('updated_at',r.updated_at).select('id');if(error||!data?.length)return status(error?.message||'Record changed or access denied.',true);invalidateReviewCache();await loadReviews();status('Review deleted.');}
+async function remove(id){if(swrTask)await swrTask;if(leaving)return;if(staleDatasets.size||swrWarning){status('Refresh data before deleting a review.',true);return;}if(!confirm('Permanently delete this review?'))return;let r=reviews.find(x=>x.id===id);if(!r)return status('Review no longer available. Refresh the journal.',true);let {data,error}=await db.from('ttr_reviews').delete().eq('id',id).eq('updated_at',r.updated_at).select('id');if(error||!data?.length)return status(error?.message||'Record changed or access denied.',true);invalidateReviewCache();await loadReviews();status('Review deleted.');}
 if(page==='journal'){$('filterDate').onchange=$('filterTable').onchange=$('search').oninput=render;$('reloadJournal').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));}if(page==='entry')$('refresh').onclick=async()=>{try{await loadRefs();context();await loadReviews();status('Refreshed.');}catch(e){status(e.message,true);}};
 function download(content,name,mime){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function safe(x){return typeof x==='string'&&/^[\s]*[=+\-@]/.test(x)?"'"+x:x;}function csvCell(x){return '"'+String(safe(x)??'').replace(/"/g,'""')+'"';}
