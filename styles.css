@@ -25,3 +25,6 @@ input[readonly]{opacity:.85;background:#24333b;color:var(--accent);cursor:defaul
 nav a{font:inherit;border:1px solid var(--line);border-radius:7px;padding:11px;background:#101722;color:inherit;text-align:center;text-decoration:none;min-width:0;flex:1}nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 .staging-banner{background:#513a19;color:#ffe0a0;border:1px solid #d69e36;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px}
+
+/* v0.8.1 — neutral authentication startup, never flash credentials form. */
+.auth-loading{display:flex;align-items:center;gap:12px;min-height:66px;color:#aab9c9}.auth-spinner{width:18px;height:18px;flex:none;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:auth-spin .8s linear infinite}.auth-loading[data-error=true] .auth-spinner{display:none}.auth-loading button{margin-left:auto}@keyframes auth-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.auth-spinner{animation:none}}
