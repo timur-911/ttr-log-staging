@@ -64,10 +64,10 @@ async function dataset(table,modify,allowCache=false){
  if(value.source==='cache')cacheUsed=true;
  return value;
 }
-async function loadRefs(allowCache=false){
+async function fetchRefs(allowCache=false){
  const read=(table,modify)=>dataset(table,modify,allowCache).then(x=>x.data);
  const entry=page==='entry', dash=page==='dashboard', full=page==='journal'||page==='export';
- [teams,players,entries,officials,matches,types,decisions]=await Promise.all([
+ return Promise.all([
  entry?read('teams',q=>q.order('code')):[],
  entry||dash||full?read('players',q=>q.order('id')):[],
  entry||dash?read('competition_entries',q=>q.eq('competition_id',C).order('player_id')):[],
@@ -76,9 +76,32 @@ async function loadRefs(allowCache=false){
  read('challenge_types',q=>q.order('id')),
  dash?[]:read('review_decisions',q=>q.order('id'))
  ]);}
-
-async function loadReviews(allowCache=false,renderNow=true){const seq=++reviewLoadSequence;const [native,combined,unified]=await Promise.allSettled([dataset('ttr_reviews',q=>q.eq('competition_id',C).order('created_at',{ascending:false}).order('id'),allowCache),page==='statistics'?dataset('ttr_analytics_angle_observations',q=>q.eq('competition_id',C).order('observation_key'),allowCache):null,page==='dashboard'?dataset('ttr_analytics_observations',q=>q.eq('competition_id',C).order('observation_key'),allowCache):null]);if(seq!==reviewLoadSequence)return;if(native.status==='rejected')throw native.reason;reviews=native.value.data;reviewsLoadedAt=new Date(native.value.at);if(page==='statistics'&&combined.status==='fulfilled'){combinedAngles=combined.value.data;combinedAnglesLoadedAt=new Date(combined.value.at);combinedAnglesError='';}else if(page==='statistics'){combinedAnglesError='Combined source refresh failed; '+(combinedAngles===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined angle refresh failed',combined.reason?.message);}if(page==='dashboard'&&unified.status==='fulfilled'){combinedObservations=unified.value.data;combinedObservationsLoadedAt=new Date(unified.value.at);combinedObservationsError='';}else if(page==='dashboard'){combinedObservationsError='Combined Dashboard refresh failed; '+(combinedObservations===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined Dashboard refresh failed',unified.reason?.message);}if(renderNow&&!leaving)render();}
-async function refreshWorkspace(){cacheUsed=false;await loadRefs();await loadReviews();status('Refreshed · '+reviews.length+' saved reviews');}
+function applyRefs(result){[teams,players,entries,officials,matches,types,decisions]=result;}
+async function loadRefs(allowCache=false){const result=await fetchRefs(allowCache);if(!leaving)applyRefs(result);}
+async function fetchReviews(allowCache=false){return Promise.allSettled([dataset('ttr_reviews',q=>q.eq('competition_id',C).order('created_at',{ascending:false}).order('id'),allowCache),page==='statistics'?dataset('ttr_analytics_angle_observations',q=>q.eq('competition_id',C).order('observation_key'),allowCache):null,page==='dashboard'?dataset('ttr_analytics_observations',q=>q.eq('competition_id',C).order('observation_key'),allowCache):null]);}
+function applyReviews([native,combined,unified]){if(native.status==='rejected')throw native.reason;reviews=native.value.data;reviewsLoadedAt=new Date(native.value.at);if(page==='statistics'&&combined.status==='fulfilled'){combinedAngles=combined.value.data;combinedAnglesLoadedAt=new Date(combined.value.at);combinedAnglesError='';}else if(page==='statistics'){combinedAnglesError='Combined source refresh failed; '+(combinedAngles===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined angle refresh failed',combined.reason?.message);}if(page==='dashboard'&&unified.status==='fulfilled'){combinedObservations=unified.value.data;combinedObservationsLoadedAt=new Date(unified.value.at);combinedObservationsError='';}else if(page==='dashboard'){combinedObservationsError='Combined Dashboard refresh failed; '+(combinedObservations===null?'no combined data loaded.':'last successful combined data retained.');console.warn('Combined Dashboard refresh failed',unified.reason?.message);}}
+async function loadReviews(allowCache=false,renderNow=true){const seq=++reviewLoadSequence;const result=await fetchReviews(allowCache);if(leaving||seq!==reviewLoadSequence)return;applyReviews(result);if(renderNow)render();}
+let workspaceFetch=null,refreshPending=false;
+async function fetchWorkspace(allowCache=false){
+ if(workspaceFetch)return workspaceFetch;
+ const seq=++reviewLoadSequence;
+ const task=(async()=>{
+  const [refsResult,reviewsResult]=await Promise.allSettled([fetchRefs(allowCache),fetchReviews(allowCache)]);
+  if(leaving)return false;
+  if(seq!==reviewLoadSequence)throw Error('Data changed during loading. Retry to obtain the latest data.');
+  if(refsResult.status==='rejected')throw refsResult.reason;
+  if(reviewsResult.status==='rejected')throw reviewsResult.reason;
+  if(reviewsResult.value[0].status==='rejected')throw reviewsResult.value[0].reason;
+  applyRefs(refsResult.value);applyReviews(reviewsResult.value);return true;
+ })();
+ workspaceFetch=task;
+ try{return await task;}finally{if(workspaceFetch===task)workspaceFetch=null;}
+}
+async function refreshWorkspace(){
+ if(refreshPending||leaving)return;
+ refreshPending=true;cacheUsed=false;
+ try{if(await fetchWorkspace(false)){render();status('Refreshed · '+reviews.length+' saved reviews');}}finally{refreshPending=false;}
+}
 window.refreshCombinedAngles=refreshWorkspace;
 
 function resetLoginLogAccess(){
@@ -278,14 +301,11 @@ async function start(session){
    if(leaving||!canViewLoginLog)return;
   }else{
    const allowCache=['journal','dashboard','statistics'].includes(page);
-   await loadRefs(allowCache);
-   if(leaving)return;
+   if(!await fetchWorkspace(allowCache)||leaving)return;
    if(page==='entry')initForm();
    const savedFilters=readFilters();
    if(page==='dashboard')window.restoreDashboardState?.(savedFilters);
    if(page==='statistics'){statisticsTable=[0,1,2].includes(savedFilters.statisticsTable)?savedFilters.statisticsTable:0;window.restoreAngleState?.(savedFilters);}
-   await loadReviews(allowCache,false);
-   if(leaving)return;
    if(page==='entry'){
     const id=new URLSearchParams(location.search).get('edit');
     if(id){const r=reviews.find(x=>x.id===id);if(r&&(role==='admin'||r.created_by===user.id)&&matchBy(r.match_id))edit(id);else{status('Record unavailable or access denied.',true);clearEditUrl();}}
@@ -300,7 +320,7 @@ async function start(session){
   if(page==='loginLog')return;
   if(channel)await db.removeChannel(channel);
   if(leaving)return;
-  channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
+  channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
  }catch(e){authFailure(e);}finally{loading=false;}
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
