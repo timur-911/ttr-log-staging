@@ -1,0 +1,43 @@
+name: TTR Paired Performance Benchmark
+'on':
+  push:
+    branches: [main]
+    paths:
+      - '*.js'
+      - '*.html'
+      - '*.css'
+      - 'tests/performance-ab.test.js'
+      - '.github/workflows/performance-ab.yml'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c0f54cb9c5ceded5cf605056da0c99937e002403
+          path: baseline-rc10
+          persist-credentials: false
+      - name: Install pinned browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ttr-perf" --no-save --package-lock=false --omit=optional playwright@1.56.1 d3@7.9.0
+          "$RUNNER_TEMP/ttr-perf/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Paired RC10 and RC11 benchmark
+        env:
+          NODE_PATH: ${{ runner.temp }}/ttr-perf/node_modules
+          RC10_ROOT: ${{ github.workspace }}/baseline-rc10
+          PERF_RESULTS: ${{ runner.temp }}/perf-results
+        run: node tests/performance-ab.test.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: performance-ab-report
+          path: ${{ runner.temp }}/perf-results
+          if-no-files-found: warn
+          retention-days: 14
