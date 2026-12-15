@@ -8,6 +8,16 @@ let reviewsLoadedAt=null,combinedAngles=null,combinedAnglesLoadedAt=null,combine
 let canViewLoginLog=false,loginLogLoading=false,loginAuditWarning='';
 let user,role,types=[],decisions=[],teams=[],players=[],entries=[],officials=[],matches=[],reviews=[],type=null,editing=null,version=null,channel=null,busy=false,pendingId=null,loading=false;
 let formBaseline=null, leaving=false, workspaceReady=false, accessValidated=false;
+const permissions=window.TTRPermissions;
+let permissionContext=null,authorizationTask=null,authorizationChecking=false;
+function can(permission,record){return !leaving&&!authorizationChecking&&permissions?.can(permission,permissionContext,record)===true;}
+function canEditReview(record){return !leaving&&!authorizationChecking&&permissions?.canEdit(permissionContext,record)===true;}
+function requirePermission(permission,record){if(!accessValidated||!workspaceReady||!can(permission,record))throw Error('Access denied.');}
+function requireEdit(record){if(!accessValidated||!workspaceReady||!canEditReview(record))throw Error('Access denied.');}
+function defaultPage(){return pageUrls[permissions?.landing(permissionContext)||'journal'];}
+function applyRoleUI(){const view=window.TTRRoleUI.describe(permissionContext);$('identity').textContent=user.email+' · '+view.name+' · Chengdu 2026';$('accessMode').textContent=view.note;$('accessMode').hidden=!view.note;window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),permissionContext);if(page==='entry')$('scheduleEdit').hidden=!can('schedule.manage');}
+function redirectDenied(message,destination=defaultPage()){try{sessionStorage.setItem('ttr-staging-access-notice',JSON.stringify({userId:user.id,destination,message}));}catch{}clearDataCache();leaving=true;location.replace(destination);}
+function consumeAccessNotice(){try{const raw=sessionStorage.getItem('ttr-staging-access-notice');if(!raw)return;sessionStorage.removeItem('ttr-staging-access-notice');const n=JSON.parse(raw);if(n.userId===user.id&&n.destination===pageUrls[page]&&typeof n.message==='string'){$('accessNotice').textContent=n.message;$('accessNotice').hidden=false;}}catch{}}
 function formFingerprint(){return JSON.stringify([type,editing,...Array.from($('reviewForm').querySelectorAll('input,select,textarea')).filter(e=>e.type!=='file').map(e=>[e.id,e.value,e.checked])]);}
 function markFormClean(){if(page==='entry')formBaseline=formFingerprint();}
 function hasUnsavedForm(){return page==='entry'&&formBaseline!==null&&(busy||formFingerprint()!==formBaseline);}
@@ -33,7 +43,7 @@ function workspaceView(state,message=''){
 }
 function showWorkspaceShell(){
  if(leaving)return;
- $('identity').textContent=`${user.email} · ${role} · Chengdu 2026`;
+ applyRoleUI();consumeAccessNotice();
  workspaceView('loading');
  authView('authenticated');
  perfLog.mark('navigation.ready');
@@ -41,7 +51,7 @@ function showWorkspaceShell(){
 }
 function authView(state,message=''){
  const loadingEl=$('authLoading');
- if(state!=='authenticated'){accessValidated=false;workspaceView('closed');}
+ if(state!=='authenticated'){accessValidated=false;permissionContext=null;workspaceView('closed');$('identity').textContent='Chengdu 2026 · Tables 1 & 2';$('accessMode').hidden=true;$('accessMode').textContent='';$('accessNotice').hidden=true;$('accessNotice').textContent='';window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),null);}
  loadingEl.hidden=state!=='initializing'&&state!=='error';
  $('login').hidden=state!=='unauthenticated';
  $('app').hidden=state!=='authenticated';
@@ -82,7 +92,7 @@ function ensureReviewIndex(){
 }
 function reviewById(id){return lookup(reviews,id);}
 function getCategory(target,outcome){return outcome==='inconclusive'?categories[4]:!outcome?'':target==='official'?(outcome==='successful'?categories[1]:categories[0]):(outcome==='successful'?categories[2]:categories[3]);}
-async function rows(table,modify=q=>q){let all=[];for(let from=0;;from+=500){let {data,error}=await perfLog.measure('db.request',()=>modify(db.from(table).select('*')).range(from,from+499),{table});if(error)throw error;all.push(...data);if(data.length<500)return all;}}
+async function rows(table,modify=q=>q){let all=[];for(let from=0;;from+=500){let {data,error}=await perfLog.measure('db.request',()=>modify(db.from(table).select('*')).range(from,from+499),{table});if(leaving)throw Error('Authorization context closed.');if(error){handleAuthorizationError(error);throw error;}all.push(...data);if(data.length<500)return all;}}
 let dataCache=null,cacheUsed=false;
 const staleDatasets=new Set();let swrTask=null,swrWarning='',swrUpdating=false;
 function cacheStorage(name){try{return window[name]}catch{return null}}
@@ -91,10 +101,11 @@ function activateDataCache(){dataCache?.close();const storage=cacheStorage('sess
 function invalidateReviewCache(){dataCache?.invalidate(window.TTRCache.reviews);}
 function invalidateScheduleCache(){dataCache?.invalidate(['team_matches',...window.TTRCache.reviews]);}
 async function dataset(table,modify,allowCache=false){
- const end=perfLog.begin('dataset',{table});
+ const cycle=authCycle,end=perfLog.begin('dataset',{table});
  try{
   const value=dataCache?await dataCache.get(table,()=>rows(table,modify),{force:!allowCache,allowStale:allowCache==='swr'}):{data:await rows(table,modify),at:Date.now(),source:'network'};
-  if(value.source==='cache')cacheUsed=true;
+  if(!authorizationCurrent(cycle))throw Error('Authorization context closed.');
+   if(value.source==='cache')cacheUsed=true;
   if(value.stale)staleDatasets.add(table);
   end({source:value.stale?'stale':value.source,rows:value.data.length,outcome:'ok'});return value;
  }catch(e){end({outcome:'error'});throw e;}
@@ -175,6 +186,7 @@ function refreshWorkspace(){
  const task=(async()=>{
   refreshPending=true;const finishRefresh=perfLog.begin('workspace.refresh');let refreshOutcome='cancelled';
   try{
+   if(!await revalidateAuthorization())return false;
    if(swrTask)await swrTask;
    if(leaving)return false;
    cacheUsed=false;
@@ -192,9 +204,58 @@ function refreshWorkspace(){
 window.refreshCombinedAngles=refreshWorkspace;
 
 function resetLoginLogAccess(){
- canViewLoginLog=false;loginAuditWarning='';$('loginLogTab').hidden=true;if($('loginLog')){$('loginLog').hidden=true;$('loginLogBody').replaceChildren();$('loginLogStatus').textContent='';}$('loginLogWarning').textContent='';$('loginLogWarning').hidden=true;
+ canViewLoginLog=false;if(permissionContext)permissionContext=permissions.context(user.id,role,false);loginAuditWarning='';$('loginLogTab').hidden=true;if($('loginLog')){$('loginLog').hidden=true;$('loginLogBody').replaceChildren();$('loginLogStatus').textContent='';}$('loginLogWarning').textContent='';$('loginLogWarning').hidden=true;
 }
 let authCycle=0;
+// A changed/invalid authorization context is terminal for this document.
+function authorizationCurrent(cycle){return !leaving&&cycle===authCycle;}
+function isAuthorizationError(error){return ['42501','PGRST301','PGRST302','PGRST303'].includes(error?.code)||[401,403].includes(Number(error?.status??error?.statusCode));}
+function retireAuthorization(message,reload=false){
+ if(leaving)return;
+ ++authCycle;++reviewLoadSequence;leaving=true;accessValidated=false;permissionContext=null;
+ clearDataCache();resetLoginLogAccess();authView('error',message);
+ $('app').inert=true;status(message,true);
+ if(channel){const old=channel;channel=null;void Promise.resolve().then(()=>db.removeChannel(old)).catch(()=>{});}
+ $('authRetry').onclick=()=>location.reload();
+ if(reload)location.reload();
+}
+function revalidateAuthorization(){
+ if(authorizationTask)return authorizationTask;
+ if(leaving||!accessValidated||!permissionContext)return Promise.resolve(false);
+ const cycle=authCycle,previous=permissionContext;
+ authorizationChecking=true;$('app').inert=true;
+ const task=(async()=>{
+  try{
+   const {data,error}=await perfLog.measure('auth.revalidate',()=>db.from('profiles').select('role').eq('user_id',previous.userId).single());
+   if(!authorizationCurrent(cycle))return false;
+   if(error||!permissions.validRole(data?.role)){
+    retireAuthorization('Unable to confirm current access. Retry to continue.');return false;
+   }
+   if(data.role!==previous.role){
+    retireAuthorization('Your access role changed. Reloading…',true);return false;
+   }
+   if(page==='loginLog'){
+    const result=await perfLog.measure('auth.loginLogPermission',()=>db.rpc('ttr_can_view_login_log'));
+    if(!authorizationCurrent(cycle))return false;
+    if(result.error||result.data!==true){retireAuthorization('Login Log access is no longer confirmed. Retry to continue.');return false;}
+   }
+   return true;
+  }catch(e){if(authorizationCurrent(cycle))retireAuthorization('Unable to verify access. Retry to continue.');return false;}
+ })();
+ authorizationTask=task;
+ // Clear the pending lock before awaiting callers resume.
+ void task.finally(()=>{if(authorizationTask===task){authorizationTask=null;authorizationChecking=false;if(authorizationCurrent(cycle))$('app').inert=false;}});
+ return task;
+}
+async function confirmWriteResult(error,data,expectedId){
+ if(error){if(isAuthorizationError(error))await revalidateAuthorization();throw error;}
+ if(!Array.isArray(data)||data.length!==1||(expectedId!=null&&String(data[0]?.id)!==String(expectedId))){
+  await revalidateAuthorization();throw Error('Record changed or access denied. Refresh and retry.');
+ }
+ if(leaving)throw Error('Authorization context closed.');
+}
+function handleAuthorizationError(error){if(isAuthorizationError(error)&&!leaving&&accessValidated)void revalidateAuthorization();}
+
 function auditCurrent(cycle){return !leaving&&cycle===authCycle&&accessValidated;}
 async function recordLoginAudit(cycle){
  try{const result=await perfLog.measure('auth.audit',()=>db.rpc('ttr_log_login'));if(result.error)throw result.error;
@@ -205,33 +266,35 @@ async function checkLoginLogPermission(cycle){
  const result=await perfLog.measure('auth.loginLogPermission',()=>db.rpc('ttr_can_view_login_log'));
  if(leaving||cycle!==authCycle)return false;
  if(result.error)throw result.error;
- canViewLoginLog=result.data===true;
- $('loginLogTab').hidden=!canViewLoginLog;
+ permissionContext=permissions.context(user.id,role,result.data===true);
+ canViewLoginLog=can('audit.read');
+ window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),permissionContext);
  return canViewLoginLog;
 }
 function launchLoginAudit(cycle){
  void recordLoginAudit(cycle);
- void checkLoginLogPermission(cycle).catch(()=>{if(auditCurrent(cycle)){canViewLoginLog=false;$('loginLogTab').hidden=true;console.warn('TTR login audit access check failed');}});
+ void checkLoginLogPermission(cycle).catch(()=>{if(auditCurrent(cycle)){canViewLoginLog=false;permissionContext=permissions.context(user.id,role,false);$('loginLogTab').hidden=true;console.warn('TTR login audit access check failed');}});
 }
 async function loadLoginLog(strict=false,permissionChecked=false){
- if(!canViewLoginLog||loginLogLoading)return;
+ if(!can('audit.read')||loginLogLoading)return;
+ const cycle=authCycle;
  loginLogLoading=true;$('loginLogRefresh').disabled=true;$('loginLogStatus').textContent='Loading login history…';$('loginLogBody').replaceChildren();
  try{
   if(!permissionChecked){const permission=await perfLog.measure('auth.loginLogPermission',()=>db.rpc('ttr_can_view_login_log'));
   if(leaving)return;
-  if(permission.error||permission.data!==true){resetLoginLogAccess();if(permission.error&&strict)throw permission.error;location.replace(pageUrls.entry);return;}}
+  if(permission.error||permission.data!==true){retireAuthorization('Login Log access is no longer confirmed. Retry to continue.');return;}}
   const {data,error}=await perfLog.measure('auth.loginLogRead',()=>db.from('login_log').select('id,email,role,logged_at').order('logged_at',{ascending:false}).order('id',{ascending:false}).limit(500));
-  if(leaving)return;
-  if(error)throw error;
+  if(!authorizationCurrent(cycle))return;
+  if(error){handleAuthorizationError(error);throw error;}
   const items=data||[];
   $('loginLogBody').innerHTML=items.map(row=>'<tr><td>'+esc(journalAddedTime(row.logged_at))+'</td><td>'+esc(row.email)+'</td><td>'+esc(row.role)+'</td></tr>').join('');
   $('loginLogStatus').textContent=items.length?items.length+' latest session records · UTC+8':'No recorded sessions yet.';
  }catch(e){$('loginLogStatus').textContent='Unable to load login history: '+(e.message||'Request failed');if(strict===true)throw e;}
  finally{loginLogLoading=false;$('loginLogRefresh').disabled=false;}
 }
-if(page==='loginLog')$('loginLogRefresh').onclick=()=>loadLoginLog();
+if(page==='loginLog')$('loginLogRefresh').onclick=async()=>{if(await revalidateAuthorization())await loadLoginLog(false,true);};
 
-function tab(id){if(id==='loginLog'&&!canViewLoginLog)return;if(id!==page)location.assign(pageUrls[id]);}
+function tab(id){if(!leaving&&!authorizationChecking&&permissions.canPage(id,permissionContext)&&id!==page)location.assign(pageUrls[id]);}
 function context(){let old=v('match');let list=matches.filter(m=>m.match_date===v('day')&&m.table_number===Number(v('table')));opts('match',list.map(m=>[m.id,`${m.scheduled_time.slice(0,5)} ${m.time_qualifier??''} · ${m.team_a??'TBD'} — ${m.team_b??'TBD'}`]),list.some(m=>String(m.id)===old)?old:'');selectMatch();}
 function matchCount(){ensureReviewIndex();return reviewStringCounts.get(v('match'))||0;}
 function renderMatchCount(){let m=matchBy(v('match'));$('matchCounter').textContent=m?`Team match TTR total: ${matchCount()} · ${editing?'Editing existing review':'Next review (estimated): #'+(matchCount()+1)}`:'Select a team match';}
@@ -364,23 +427,27 @@ function targetChange(){
  syncOutcome();
 }
 function resetReview(){editing=null;version=null;pendingId=null;for(const id of ['challenger','subject','caller','outcome','angle','height','visibility','game','scoreA','scoreB','notes'])$(id).value='';$('p2p').checked=false;$('target').value='official';selectType(null);$('saveReview').textContent='Save TTR challenge';$('cancelEdit').hidden=true;renderMatchCount();}
-function initForm(){let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-staging-context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=role!=='admin';}
+function initForm(){let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-staging-context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=!can('schedule.manage');}
 async function start(session){
  if(loading||leaving)return;
  loading=true;const cycle=++authCycle;authView('initializing','Checking access…');resetLoginLogAccess();
  try{
   user=session.user;
   const {data,error}=await perfLog.measure('auth.profile',()=>db.from('profiles').select('role').eq('user_id',user.id).single());
-  if(leaving)return;
+  if(!authorizationCurrent(cycle))return;
   if(error||!data){clearDataCache();throw Error('Account has no TTR access. Ask the administrator to assign a role.');}
-  role=data.role;activateDataCache();cacheUsed=false;staleDatasets.clear();swrWarning='';swrUpdating=false;freshnessNote();
+  role=data.role;permissionContext=permissions?.context(user.id,role);
+  if(!permissionContext){clearDataCache();throw Error('Unknown or invalid TTR role. Contact the administrator.');}
+  if(page!=='loginLog'&&!permissions.canPage(page,permissionContext)){redirectDenied('New TTR is not available for your access role. You can view and export records.');return;}
+  if(page!=='loginLog')activateDataCache();
+  cacheUsed=false;staleDatasets.clear();swrWarning='';swrUpdating=false;freshnessNote();
   // Normal page shell needs a verified profile; Login Log also needs its dedicated RPC.
   if(page!=='loginLog'){accessValidated=true;showWorkspaceShell();launchLoginAudit(cycle);}
   if(leaving)return;
   if(page==='loginLog'){
    const allowed=await checkLoginLogPermission(cycle);
    if(leaving)return;
-   if(!allowed){location.replace(pageUrls.entry);return;}
+   if(!allowed){redirectDenied('Login Log is available only to the project owner.');return;}
    accessValidated=true;showWorkspaceShell();
    await recordLoginAudit(cycle);
    if(leaving)return;
@@ -399,7 +466,7 @@ async function start(session){
    if(page==='statistics'){statisticsTable=[0,1,2].includes(savedFilters.statisticsTable)?savedFilters.statisticsTable:0;window.restoreAngleState?.(savedFilters);}
    if(page==='entry'){
     const id=new URLSearchParams(location.search).get('edit');
-    if(id){const r=reviews.find(x=>x.id===id);if(r&&(role==='admin'||r.created_by===user.id)&&matchBy(r.match_id))edit(id);else{status('Record unavailable or access denied.',true);clearEditUrl();}}
+    if(id){const r=reviews.find(x=>x.id===id);if(r&&canEditReview(r)&&matchBy(r.match_id))edit(id);else{redirectDenied('Record unavailable or you do not have permission to edit it.',pageUrls.journal);return;}}
     markFormClean();
    }
   }
@@ -416,11 +483,11 @@ async function start(session){
   channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!swrUpdating&&!swrWarning&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
  }catch(e){authFailure(e);}finally{loading=false;}
 }
-$('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{perfLog.nextAttempt();const {data,error}=await perfLog.measure('auth.signin',()=>db.auth.signInWithPassword({email,password}));if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
+$('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{perfLog.nextAttempt();const {data,error}=await perfLog.measure('auth.signin',()=>db.auth.signInWithPassword({email,password}));if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;permissionContext=null;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};
 if(page==='dashboard')$('dashRefresh').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));
 if(page==='entry'){$('day').onchange=$('table').onchange=()=>{$('individual').value=1;$('discipline').value='';context();};$('match').onchange=()=>{$('individual').value=1;$('discipline').value='';selectMatch();};$('discipline').onchange=()=>refreshChallengers();$('p2p').onchange=$('challenger').onchange=$('outcome').onchange=targetChange;$('decision').onchange=()=>{let d=decisions.find(x=>x.id===num('decision'));applyVisibilityRule(true);targetChange();};}
-if(page==='entry'){$('saveMatch').onclick=async()=>{try{if(!v('match')||!v('teamA')||!v('teamB')||v('teamA')===v('teamB')||!v('umpire')||!v('assistant')||v('umpire')===v('assistant'))throw Error('Select two different teams and officials.');let id=num('match');let {error}=await db.from('team_matches').update({team_a:v('teamA'),team_b:v('teamB'),umpire_id:num(num('individual')%2===0?'assistant':'umpire'),assistant_umpire_id:num(num('individual')%2===0?'umpire':'assistant')}).eq('id',id);if(error)throw error;invalidateScheduleCache();await loadRefs();context();status('Schedule updated.');}catch(e){status(e.message,true);}};}
-if(page==='entry'){$('reviewForm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;$('saveReview').disabled=true;try{let m=matchBy(v('match'));if(!m?.team_a||!m?.team_b)throw Error('Match teams must be confirmed first.');if(!type)throw Error('Select challenge type.');targetChange();if(!v('challenger')||($('p2p').checked&&!v('subject')))throw Error('Select challenger and, for P2P, subject player.');const eligible=eligiblePlayers(),challenger=eligible.find(e=>String(e.player_id)===v('challenger'));if(!challenger)throw Error('Challenger is not eligible for the selected match discipline.');if($('p2p').checked&&!eligible.some(e=>String(e.player_id)===v('subject')&&e.team_code!==challenger.team_code))throw Error('Select an eligible opponent for the selected match discipline.');if(v('umpire')===v('assistant'))throw Error('U and AU must be different.');if(v('target')==='opponent'&&![3,4,5,6,7,10].includes(type))throw Error('Opponent challenge is only available for service cases.');let d=decisions.find(x=>x.id===num('decision'));if(!d)throw Error('Select TTR decision.');const toss=tossRule(type,d);if(toss){const raw=v(toss.id);if(tossValue(raw,toss)===null){$(toss.id).focus();throw Error('Enter '+toss.id+' between '+toss.min.toFixed(2)+' and '+toss.max.toFixed(2)+' with up to two decimal places.');}formatToss(toss.id);}if((v('scoreA')==='')!==(v('scoreB')===''))throw Error('Enter both score values or neither.');if(type===5&&currentVisibilityRule().fixed!==null)applyVisibilityRule();let visibility=type===5?formatVisibility():null;if(type===5&&visibility===null){$('visibility').focus();throw Error('Enter a visibility measurement for the selected Service Hidden aspect.');}syncOutcome();if(!v('outcome')||isInconclusiveDecision(d)!==(v('outcome')==='inconclusive'))throw Error('Decision and outcome do not agree.');let r={competition_id:C,match_id:num('match'),umpire_id:num('umpire'),assistant_umpire_id:num('assistant'),individual_match_number:num('individual'),discipline:v('discipline')||null,challenger_id:num('challenger'),subject_player_id:$('p2p').checked?num('subject'):num('challenger'),challenge_type_id:type,decision_id:num('decision'),challenge_target:v('target'),calling_official:v('target')==='official'&&v('caller')!=='none'?v('caller')||null:null,outcome:v('outcome'),measured_angle:type===4?num('angle'):null,measured_height:type===3?num('height'):null,visibility_aspect:type===5?visibilityAspect():null,minimum_ball_visibility:type===5&&visibilityAspect()==='minimum'?visibility:null,ball_strike_visibility:type===5&&visibilityAspect()==='strike'?visibility:null,game_number:num('game'),score_a:num('scoreA'),score_b:num('scoreB'),notes:v('notes').trim()||null};if(!editing){await loadReviews();let dup=reviews.some(x=>x.match_id===r.match_id&&x.challenger_id===r.challenger_id&&x.subject_player_id===r.subject_player_id&&x.challenge_type_id===r.challenge_type_id&&x.decision_id===r.decision_id&&x.outcome===r.outcome&&Date.now()-new Date(x.created_at).getTime()<120000&&x.id!==pendingId);if(dup&&!confirm('A similar review was saved recently. Save another?'))return;pendingId=pendingId||crypto.randomUUID();r.id=pendingId;let {error}=await db.from('ttr_reviews').insert(r);if(error){if(error.code==='23505'){let {data}=await db.from('ttr_reviews').select('id').eq('id',pendingId).maybeSingle();if(!data)throw error;}else throw error;}}else{let {data,error}=await db.from('ttr_reviews').update(r).eq('id',editing).eq('updated_at',version).select('id');if(error)throw error;if(!data.length)throw Error('Record changed or access denied. Reload journal and edit again.');}invalidateReviewCache();resetReview();applyCrew();clearEditUrl();markFormClean();status('Review saved.');await loadReviews();}catch(e){status('Not confirmed: '+e.message+' — form retained; retry if needed.',true);}finally{busy=false;$('saveReview').disabled=false;}};}
+if(page==='entry'){$('saveMatch').onclick=async()=>{try{requirePermission('schedule.manage');if(!v('match')||!v('teamA')||!v('teamB')||v('teamA')===v('teamB')||!v('umpire')||!v('assistant')||v('umpire')===v('assistant'))throw Error('Select two different teams and officials.');let id=num('match');let {data,error}=await db.from('team_matches').update({team_a:v('teamA'),team_b:v('teamB'),umpire_id:num(num('individual')%2===0?'assistant':'umpire'),assistant_umpire_id:num(num('individual')%2===0?'umpire':'assistant')}).eq('id',id).eq('competition_id',C).select('id');await confirmWriteResult(error,data,id);invalidateScheduleCache();await loadRefs();if(leaving)return;context();status('Schedule updated.');}catch(e){status(e.message,true);}};}
+if(page==='entry'){$('reviewForm').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!accessValidated||!workspaceReady||(editing?!canEditReview(reviewById(editing)):!can('review.create')))return status('Access denied.',true);busy=true;$('saveReview').disabled=true;try{let m=matchBy(v('match'));if(!m?.team_a||!m?.team_b)throw Error('Match teams must be confirmed first.');if(!type)throw Error('Select challenge type.');targetChange();if(!v('challenger')||($('p2p').checked&&!v('subject')))throw Error('Select challenger and, for P2P, subject player.');const eligible=eligiblePlayers(),challenger=eligible.find(e=>String(e.player_id)===v('challenger'));if(!challenger)throw Error('Challenger is not eligible for the selected match discipline.');if($('p2p').checked&&!eligible.some(e=>String(e.player_id)===v('subject')&&e.team_code!==challenger.team_code))throw Error('Select an eligible opponent for the selected match discipline.');if(v('umpire')===v('assistant'))throw Error('U and AU must be different.');if(v('target')==='opponent'&&![3,4,5,6,7,10].includes(type))throw Error('Opponent challenge is only available for service cases.');let d=decisions.find(x=>x.id===num('decision'));if(!d)throw Error('Select TTR decision.');const toss=tossRule(type,d);if(toss){const raw=v(toss.id);if(tossValue(raw,toss)===null){$(toss.id).focus();throw Error('Enter '+toss.id+' between '+toss.min.toFixed(2)+' and '+toss.max.toFixed(2)+' with up to two decimal places.');}formatToss(toss.id);}if((v('scoreA')==='')!==(v('scoreB')===''))throw Error('Enter both score values or neither.');if(type===5&&currentVisibilityRule().fixed!==null)applyVisibilityRule();let visibility=type===5?formatVisibility():null;if(type===5&&visibility===null){$('visibility').focus();throw Error('Enter a visibility measurement for the selected Service Hidden aspect.');}syncOutcome();if(!v('outcome')||isInconclusiveDecision(d)!==(v('outcome')==='inconclusive'))throw Error('Decision and outcome do not agree.');let r={competition_id:C,match_id:num('match'),umpire_id:num('umpire'),assistant_umpire_id:num('assistant'),individual_match_number:num('individual'),discipline:v('discipline')||null,challenger_id:num('challenger'),subject_player_id:$('p2p').checked?num('subject'):num('challenger'),challenge_type_id:type,decision_id:num('decision'),challenge_target:v('target'),calling_official:v('target')==='official'&&v('caller')!=='none'?v('caller')||null:null,outcome:v('outcome'),measured_angle:type===4?num('angle'):null,measured_height:type===3?num('height'):null,visibility_aspect:type===5?visibilityAspect():null,minimum_ball_visibility:type===5&&visibilityAspect()==='minimum'?visibility:null,ball_strike_visibility:type===5&&visibilityAspect()==='strike'?visibility:null,game_number:num('game'),score_a:num('scoreA'),score_b:num('scoreB'),notes:v('notes').trim()||null};if(!editing){await loadReviews();requirePermission('review.create');let dup=reviews.some(x=>x.match_id===r.match_id&&x.challenger_id===r.challenger_id&&x.subject_player_id===r.subject_player_id&&x.challenge_type_id===r.challenge_type_id&&x.decision_id===r.decision_id&&x.outcome===r.outcome&&Date.now()-new Date(x.created_at).getTime()<120000&&x.id!==pendingId);if(dup&&!confirm('A similar review was saved recently. Save another?'))return;pendingId=pendingId||crypto.randomUUID();r.id=pendingId;requirePermission('review.create');let {error}=await db.from('ttr_reviews').insert(r);if(error){if(error.code==='23505'){let {data}=await db.from('ttr_reviews').select('id').eq('id',pendingId).maybeSingle();if(!data)throw error;}else{if(isAuthorizationError(error))await revalidateAuthorization();throw error;}}if(leaving)return;}else{requireEdit(reviewById(editing));let {data,error}=await db.from('ttr_reviews').update(r).eq('id',editing).eq('updated_at',version).select('id');await confirmWriteResult(error,data,editing);}if(leaving)return;invalidateReviewCache();resetReview();applyCrew();clearEditUrl();markFormClean();status('Review saved.');await loadReviews();}catch(e){if(!leaving)status('Not confirmed: '+e.message+' — form retained; retry if needed.',true);}finally{busy=false;$('saveReview').disabled=false;}};}
 if(page==='entry'){$('cancelEdit').onclick=()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved changes?'))return;resetReview();applyCrew();clearEditUrl();markFormClean();};}
 function flat(r){ensureReviewIndex();let m=matchBy(r.match_id)||{};let group=reviewGroups.get(r.match_id);return {...r,visibility_aspect:r.visibility_aspect??null,minimum_ball_visibility:r.minimum_ball_visibility??null,ball_strike_visibility:r.ball_strike_visibility??null,team_match_ttr_total:group?.rows.length||0,team_match_ttr_number:group?.positions.get(r.id)||null,match_date:m.match_date??'',scheduled_time:m.scheduled_time??'',table_number:m.table_number??'',team_a:m.team_a??'',team_b:m.team_b??'',umpire:name(officials,r.umpire_id),assistant_umpire:name(officials,r.assistant_umpire_id),challenger:name(players,r.challenger_id),subject_player:name(players,r.subject_player_id),challenge_type:typeLabel(r.challenge_type_id),ttr_decision:decisionLabel(r.decision_id)};}
 function htmlTable(data,cols){return '<table><thead><tr>'+cols.map(([k,l])=>`<th>${esc(l)}</th>`).join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+cols.map(([k])=>`<td>${esc(r[k])}</td>`).join('')+'</tr>').join('')+'</tbody></table>';}
@@ -466,16 +533,16 @@ function filterJournalRows(model,date,table,query){
  const search=query.toLowerCase();
  return model.rows.filter(({row,search:haystack})=>journalDateMatches(row,date)&&(!table||String(row.table_number)===table)&&(!search||haystack.includes(search)));
 }
-function render(){return perfLog.sync('render',renderContent);}
-function renderContent(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;const model=getJournalModel();syncJournalDates(model.dates);let data=perfLog.sync('journal.filter',()=>filterJournalRows(model,v('filterDate'),v('filterTable'),v('search')));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+'<th>Actions</th></tr></thead><tbody>'+data.map(({row:r,added,calling})=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?added:c[0]==='calling_official'?calling:r[c[0]])}</td>`).join('')+`<td>${role==='admin'||r.created_by===user?.id?`<button data-edit="${r.id}">Edit</button>`:''} ${role==='admin'?`<button data-delete="${r.id}">Delete</button>`:''}</td></tr>`).join('')+'</tbody>';}
-function edit(id){let r=reviewById(id),m=matchBy(r?.match_id);if(!r||!m)return;resetReview();editing=id;version=r.updated_at;$('day').value=m.match_date;$('table').value=m.table_number;context();$('match').value=m.id;selectMatch();let fields={umpire:'umpire_id',assistant:'assistant_umpire_id',individual:'individual_match_number',discipline:'discipline',challenger:'challenger_id',subject:'subject_player_id',target:'challenge_target',caller:'calling_official',outcome:'outcome',angle:'measured_angle',height:'measured_height',game:'game_number',scoreA:'score_a',scoreB:'score_b',notes:'notes'};selectType(r.challenge_type_id,r.decision_id);$('discipline').value=r.discipline??'';refreshChallengers(false);for(let [a,b] of Object.entries(fields))if(a!=='subject'&&a!=='discipline')$(a).value=r[b]??'';if(r.challenge_type_id===5){$('visStrike').checked=r.visibility_aspect==='strike'||r.ball_strike_visibility!=null;$('visMinimum').checked=!$('visStrike').checked;const val=visibilityAspect()==='strike'?r.ball_strike_visibility:r.minimum_ball_visibility;$('visibility').value=val==null?'':Number(val).toFixed(2);$('visibility').readOnly=false;updateVisibilityLabel();applyVisibilityRule();}$('p2p').checked=r.challenge_target==='opponent';targetChange();if($('p2p').checked)$('subject').value=r.subject_player_id??'';renderMatchCount();$('saveReview').textContent='Update review';$('cancelEdit').hidden=false;tab('entry');}
-async function remove(id){if(swrTask)await swrTask;if(leaving)return;if(staleDatasets.size||swrWarning){status('Refresh data before deleting a review.',true);return;}if(!confirm('Permanently delete this review?'))return;let r=reviewById(id);if(!r)return status('Review no longer available. Refresh the journal.',true);let {data,error}=await db.from('ttr_reviews').delete().eq('id',id).eq('updated_at',r.updated_at).select('id');if(error||!data?.length)return status(error?.message||'Record changed or access denied.',true);invalidateReviewCache();await loadReviews();status('Review deleted.');}
-if(page==='journal'){$('journalTable').addEventListener('click',e=>{const b=e.target.closest('button[data-edit],button[data-delete]');if(!b||!workspaceReady||leaving)return;if(b.hasAttribute('data-edit'))location.assign(pageUrls.entry+'?edit='+encodeURIComponent(b.dataset.edit));else if(role==='admin')remove(b.dataset.delete).catch(e=>status(e.message,true));});$('filterDate').onchange=$('filterTable').onchange=$('search').oninput=render;$('reloadJournal').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));}if(page==='entry')$('refresh').onclick=async()=>{try{await loadRefs();context();await loadReviews();status('Refreshed.');}catch(e){status(e.message,true);}};
+function render(){if(leaving||!accessValidated)return;return perfLog.sync('render',renderContent);}
+function renderContent(){if(window.renderTTRDashboard)window.renderTTRDashboard({reviews,matches,officials,players,types,entries,loadedAt:reviewsLoadedAt,combinedAngles,combinedAnglesLoadedAt,combinedAnglesError,combinedObservations,combinedObservationsLoadedAt,combinedObservationsError});if(page==='entry')renderMatchCount();if(page==='statistics')renderStatistics();if(page!=='journal')return;const model=getJournalModel();syncJournalDates(model.dates);let data=perfLog.sync('journal.filter',()=>filterJournalRows(model,v('filterDate'),v('filterTable'),v('search')));$('journalCount').textContent=data.length+' records';let cols=[['created_at','Added (UTC+8)'],['match_date','Date'],['table_number','Table'],['team_a','A'],['team_b','B'],['umpire','Umpire'],['assistant_umpire','AU'],['calling_official','Calling official'],['challenger','Challenger'],['subject_player','Subject'],['challenge_type','Challenge'],['ttr_decision','Decision'],['report_category','Result'],['measured_angle','Angle °'],['measured_height','Height cm'],['individual_match_number','Individual match'],['visibility_aspect','Visibility aspect'],['minimum_ball_visibility','Min. visibility %'],['ball_strike_visibility','Strike visibility %'],['team_match_ttr_total','Team match TTR total'],['team_match_ttr_number','TTR #']];const showActions=window.TTRRoleUI.showActions(permissionContext);$('journalTable').innerHTML='<thead><tr>'+cols.map(c=>`<th>${c[1]}</th>`).join('')+(showActions?'<th>Actions</th>':'')+'</tr></thead><tbody>'+data.map(({row:r,added,calling})=>'<tr>'+cols.map(c=>`<td>${esc(c[0]==='created_at'?added:c[0]==='calling_official'?calling:r[c[0]])}</td>`).join('')+(showActions?`<td>${window.TTRRoleUI.recordActions(permissionContext,r).edit?`<button type="button" data-edit="${esc(r.id)}">Edit</button>`:''} ${window.TTRRoleUI.recordActions(permissionContext,r).delete?`<button type="button" data-delete="${esc(r.id)}">Delete</button>`:''}</td>`:'')+'</tr>').join('')+'</tbody>';}
+function edit(id){let r=reviewById(id),m=matchBy(r?.match_id);if(!r||!m||!accessValidated||!canEditReview(r))return;resetReview();editing=id;version=r.updated_at;$('day').value=m.match_date;$('table').value=m.table_number;context();$('match').value=m.id;selectMatch();let fields={umpire:'umpire_id',assistant:'assistant_umpire_id',individual:'individual_match_number',discipline:'discipline',challenger:'challenger_id',subject:'subject_player_id',target:'challenge_target',caller:'calling_official',outcome:'outcome',angle:'measured_angle',height:'measured_height',game:'game_number',scoreA:'score_a',scoreB:'score_b',notes:'notes'};selectType(r.challenge_type_id,r.decision_id);$('discipline').value=r.discipline??'';refreshChallengers(false);for(let [a,b] of Object.entries(fields))if(a!=='subject'&&a!=='discipline')$(a).value=r[b]??'';if(r.challenge_type_id===5){$('visStrike').checked=r.visibility_aspect==='strike'||r.ball_strike_visibility!=null;$('visMinimum').checked=!$('visStrike').checked;const val=visibilityAspect()==='strike'?r.ball_strike_visibility:r.minimum_ball_visibility;$('visibility').value=val==null?'':Number(val).toFixed(2);$('visibility').readOnly=false;updateVisibilityLabel();applyVisibilityRule();}$('p2p').checked=r.challenge_target==='opponent';targetChange();if($('p2p').checked)$('subject').value=r.subject_player_id??'';renderMatchCount();$('saveReview').textContent='Update review';$('cancelEdit').hidden=false;tab('entry');}
+async function remove(id){requirePermission('review.delete');if(swrTask)await swrTask;requirePermission('review.delete');if(staleDatasets.size||swrWarning){status('Refresh data before deleting a review.',true);return;}if(!confirm('Permanently delete this review?'))return;let r=reviewById(id);if(!r)return status('Review no longer available. Refresh the journal.',true);let {data,error}=await db.from('ttr_reviews').delete().eq('id',id).eq('updated_at',r.updated_at).select('id');await confirmWriteResult(error,data,id);invalidateReviewCache();await loadReviews();if(!leaving)status('Review deleted.');}
+if(page==='journal'){$('journalTable').addEventListener('click',e=>{const b=e.target.closest('button[data-edit],button[data-delete]');if(!b||!workspaceReady||leaving)return;if(b.hasAttribute('data-edit')){if(canEditReview(reviewById(b.dataset.edit)))location.assign(pageUrls.entry+'?edit='+encodeURIComponent(b.dataset.edit));}else if(can('review.delete'))remove(b.dataset.delete).catch(e=>status(e.message,true));});$('filterDate').onchange=$('filterTable').onchange=$('search').oninput=render;$('reloadJournal').onclick=()=>refreshWorkspace().catch(e=>status(e.message,true));}if(page==='entry')$('refresh').onclick=async()=>{try{if(!await revalidateAuthorization())return;await loadRefs();if(leaving)return;context();await loadReviews();if(!leaving)status('Refreshed.');}catch(e){if(!leaving)status(e.message,true);}};
 function download(content,name,mime){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function safe(x){return typeof x==='string'&&/^[\s]*[=+\-@]/.test(x)?"'"+x:x;}function csvCell(x){return '"'+String(safe(x)??'').replace(/"/g,'""')+'"';}
 let exportBusy=false;
-async function exportData(kind){if(exportBusy||leaving||!workspaceReady)return;exportBusy=true;for(const k of ['csv','json','xlsx'])$(k).disabled=true;try{if(kind==='xlsx'){status('Loading Excel library…');await perfLog.measure('library.xlsx',()=>window.TTRResources.load('xlsx'));}if(leaving)return;await loadReviews();if(leaving)return;let data=reviews.map(flat),header=Object.keys(data[0]||flat({}));if(kind==='csv')download('\ufeff'+[header.map(csvCell).join(','),...data.map(r=>header.map(k=>csvCell(r[k])).join(','))].join('\r\n'),'ttr-chengdu-2026.csv','text/csv;charset=utf-8');else if(kind==='json')download(JSON.stringify({competition:C,exported_at:new Date().toISOString(),reviews:data},null,2),'ttr-chengdu-2026.json','application/json');else{if(!window.XLSX)throw Error('Excel library unavailable. Use CSV or retry.');let wb=XLSX.utils.book_new();let add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),n.trim());add('Raw TTR Data',data.length?data:[Object.fromEntries(header.map(k=>[k,'']))]);add('Table 1',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===1)));add('Table 2',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===2)));add('Combined',summary(reviews));add('Service Angle',data.filter(r=>r.challenge_type_id===4));add('Service Hidden',data.filter(r=>r.challenge_type_id===5));XLSX.writeFile(wb,'ttr-chengdu-2026.xlsx');}status('Export prepared.');}catch(e){if(!leaving)status(e.message,true);}finally{exportBusy=false;for(const k of ['csv','json','xlsx'])$(k).disabled=false;}}
-db.auth.onAuthStateChange?.((event,session)=>{if(user&&(event==='SIGNED_OUT'||(session&&session.user.id!==user.id))){++authCycle;clearDataCache();$('app').hidden=true;leaving=true;location.reload();}});
-if(page==='export')for(let k of ['csv','json','xlsx'])$(k).onclick=()=>exportData(k);async function initializeAuth(){if(loading||leaving)return;perfLog.nextAttempt();authView('initializing');status('');try{const {data,error}=await perfLog.measure('auth.session',()=>db.auth.getSession());if(error)throw error;if(data?.session)await start(data.session);else{clearDataCache();user=null;authView('unauthenticated');}}catch(e){authFailure(e);}}
+async function exportData(kind){if(exportBusy||leaving||!workspaceReady||!can('data.export'))return;exportBusy=true;for(const k of ['csv','json','xlsx'])$(k).disabled=true;try{if(!await revalidateAuthorization())return;if(kind==='xlsx'){status('Loading Excel library…');await perfLog.measure('library.xlsx',()=>window.TTRResources.load('xlsx'));}if(leaving||!can('data.export'))return;await loadReviews();if(leaving||!can('data.export'))return;let data=reviews.map(flat),header=Object.keys(data[0]||flat({}));if(kind==='csv')download('\ufeff'+[header.map(csvCell).join(','),...data.map(r=>header.map(k=>csvCell(r[k])).join(','))].join('\r\n'),'ttr-chengdu-2026.csv','text/csv;charset=utf-8');else if(kind==='json')download(JSON.stringify({competition:C,exported_at:new Date().toISOString(),reviews:data},null,2),'ttr-chengdu-2026.json','application/json');else{if(!window.XLSX)throw Error('Excel library unavailable. Use CSV or retry.');let wb=XLSX.utils.book_new();let add=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d),n.trim());add('Raw TTR Data',data.length?data:[Object.fromEntries(header.map(k=>[k,'']))]);add('Table 1',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===1)));add('Table 2',summary(reviews.filter(r=>matchBy(r.match_id)?.table_number===2)));add('Combined',summary(reviews));add('Service Angle',data.filter(r=>r.challenge_type_id===4));add('Service Hidden',data.filter(r=>r.challenge_type_id===5));XLSX.writeFile(wb,'ttr-chengdu-2026.xlsx');}status('Export prepared.');}catch(e){if(!leaving)status(e.message,true);}finally{exportBusy=false;for(const k of ['csv','json','xlsx'])$(k).disabled=false;}}
+db.auth.onAuthStateChange?.((event,session)=>{if(user&&(event==='SIGNED_OUT'||(session&&session.user.id!==user.id))){++authCycle;++reviewLoadSequence;permissionContext=null;clearDataCache();resetLoginLogAccess();$('app').hidden=true;leaving=true;location.reload();}});
+if(page==='export')for(let k of ['csv','json','xlsx'])$(k).onclick=()=>exportData(k);async function initializeAuth(){if(loading||leaving)return;perfLog.nextAttempt();authView('initializing');status('');try{const {data,error}=await perfLog.measure('auth.session',()=>db.auth.getSession());if(error)throw error;if(data?.session)await start(data.session);else{clearDataCache();user=null;permissionContext=null;authView('unauthenticated');}}catch(e){authFailure(e);}}
 $('authRetry').onclick=$('workspaceRetry').onclick=initializeAuth;
 initializeAuth();

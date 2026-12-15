@@ -17,7 +17,7 @@
  // Allowlist static asset identities only. Never retain API URLs, query strings or extension URLs.
  const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js','dashboard-bundle.js','statistics-bundle.js']);
  const externalAssets=new Map([
-  ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','supabase-js'],
+  ['mock-db.js','mock-db'],
   ['https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js','d3'],
   ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','xlsx'],
   ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','pdfjs'],
@@ -36,7 +36,7 @@
    }).slice(0,100);
   }catch{return [];}
  }
- function snapshot(){return {schema:3,version:'0.9.0-rc10',page,attempt,clock:'milliseconds since navigation start',navigation:nav(),resources:resources(),events:events.map(x=>({...x})),dropped};}
+ function snapshot(){return {schema:3,version:'0.9.0-rc11-staging',page,attempt,clock:'milliseconds since navigation start',navigation:nav(),resources:resources(),events:events.map(x=>({...x})),dropped};}
  function history(){try{const h=JSON.parse(root.sessionStorage.getItem(KEY)||'[]');return Array.isArray(h)?h.slice(-HISTORY):[];}catch{return [];}}
  function save(){if(saved)return;saved=true;try{const h=history();h.push(snapshot());root.sessionStorage.setItem(KEY,JSON.stringify(h.slice(-HISTORY)));}catch{}}
  function clear(){events=[];dropped=0;try{root.sessionStorage.removeItem(KEY);}catch{}}
