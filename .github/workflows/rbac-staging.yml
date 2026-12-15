@@ -1,0 +1,28 @@
+name: TTR Staging RBAC Tests
+'on':
+  push:
+    branches: [main]
+    paths:
+      - 'tests/**'
+      - '*.js'
+      - '*.html'
+      - '.github/workflows/rbac-staging.yml'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run staging authorization tests
+        run: |
+          node --version
+          node tests/permissions.test.js
+          node tests/authorization-lifecycle.test.js
+          node tests/role-ui.test.js
+          node tests/cache-authorization.test.js
+          node tests/mock-rbac.test.js

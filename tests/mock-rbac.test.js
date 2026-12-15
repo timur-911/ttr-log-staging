@@ -25,5 +25,31 @@ await login('admin@example.test');eq((await db.rpc('ttr_can_view_login_log')).da
 for(const role of ['match_official','observer']){S.setRole('demo-admin',role);eq((await db.rpc('ttr_can_view_login_log')).data,true,'owner independent');}
 S.removeProfile('demo-admin');eq((await db.rpc('ttr_can_view_login_log')).data,false,'owner no profile');eq((await db.from('ttr_reviews').select()).data.length,0,'missing profile read');eq((await db.from('profiles').select().single()).error.code,'PGRST116','missing profile single');await denied(db.from('ttr_reviews').insert(r));
 S.reset();await login('admin@example.test');eq((await all()).length,32,'reset');eq((await db.rpc('unknown')).error.code,'PGRST202','unknown RPC');await db.auth.signOut();await denied(db.from('ttr_reviews').select());
+
+// RBAC-08: verify persisted state, not only response codes.
+S.reset();await login('match-official@example.test');let baseline=await all();
+const snapshot=()=>all().then(a=>JSON.stringify(a));
+const aOwn=baseline.find(r=>r.created_by==='demo-match-official'),aOther=baseline.find(r=>r.created_by==='demo-match-official2');
+let before=await snapshot();
+await zero(db.from('ttr_reviews').update({notes:'forbidden'}).eq('id',aOther.id).select());eq(await snapshot(),before,'foreign edit leaves state unchanged');
+await zero(db.from('ttr_reviews').delete().eq('id',aOwn.id).select());eq(await snapshot(),before,'denied delete leaves state unchanged');
+await denied(db.from('ttr_reviews').update({id:'tampered'}).eq('id',aOwn.id).select());eq(await snapshot(),before,'identity mutation leaves state unchanged');
+let mixed=await db.from('ttr_reviews').update({notes:'mixed-own'}).in('id',[aOwn.id,aOther.id]).select();eq(mixed.error,null,'mixed update');eq(mixed.data.length,1,'mixed ownership only one row');eq(mixed.data[0].id,aOwn.id,'mixed ownership own row');eq(JSON.stringify((await all()).find(r=>r.id===aOther.id)),JSON.stringify(aOther),'mixed update foreign row unchanged');
+before=await snapshot();S.setRole('demo-match-official','observer');
+await denied(db.from('ttr_reviews').insert({...aOwn,id:'forbidden'}));await zero(db.from('ttr_reviews').update({notes:'denied'}).eq('id',aOwn.id).select());eq(await snapshot(),before,'downgrade denies writes without mutation');
+S.setRole('demo-match-official','match_official');eq((await db.from('ttr_reviews').update({notes:'promoted'}).eq('id',aOwn.id).select()).data.length,1,'promotion restores writer');
+await zero(db.from('teams').update({name:'forbidden'}).eq('code','AAA').select());eq((await db.from('teams').select().eq('code','AAA').single()).data.name,'Demo Team Alpha','reference unchanged');
+await denied(db.from('profiles').update({role:'admin'}).eq('user_id','demo-match-official2'));eq((await db.from('profiles').select().eq('user_id','demo-match-official2')).data.length,0,'foreign profile hidden');
+const events=[];const sub=db.auth.onAuthStateChange((event,s)=>events.push([event,s?.user?.id]));
+await login('match-official2@example.test');eq(events.at(-1)[0],'SIGNED_IN','switch event');eq(events.at(-1)[1],'demo-match-official2','switch identity');
+await zero(db.from('ttr_reviews').update({notes:'old account'}).eq('id',aOwn.id).select());
+await db.auth.signOut();eq(events.at(-1)[0],'SIGNED_OUT','signout event');eq(events.at(-1)[1],undefined,'signout identity cleared');sub.data.subscription.unsubscribe();
+await denied(db.from('ttr_reviews').select());
+await login('admin2@example.test');eq((await db.from('teams').update({name:'Admin renamed'}).eq('code','AAA').select()).data.length,1,'admin reference edit');eq((await db.from('teams').select().eq('code','AAA').single()).data.name,'Admin renamed','reference persisted');
+await denied(db.from('profiles').update({role:'admin'}).eq('user_id','demo-observer'));
+await login('observer@example.test');eq((await db.from('teams').select().eq('code','AAA').single()).data.name,'Admin renamed','observer reference read');
+before=await snapshot();await denied(db.from('ttr_reviews').insert({...aOwn,id:'observer-forbidden'}));eq(await snapshot(),before,'observer denied insert unchanged');
+S.reset();
+
 console.log(n+' mock assertions passed');
 })().catch(e=>{throw e});

@@ -1,0 +1,3 @@
+# RBAC-08 staging CI
+
+Run each test with Node.js, no npm dependencies. The four shared frontend suites are copied from release commit a6527dc7fac7aa585bd362e0afa415e84800eef6; the mock suite runs against the actual staging mock source. The new assertions cover persisted-state denial, mixed ownership, role downgrade/promotion, account switch events, reference data access and profile escalation. Preliminary isolated JS result: 99 mock assertions passed. Actual GitHub Actions result must be checked separately. No production endpoint or credentials are used. Browser and real Supabase integration are separate release gates.

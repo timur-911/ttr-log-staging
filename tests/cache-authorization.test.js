@@ -1,0 +1,20 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const sandbox={window:{}};vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../data-cache.js'),'utf8'),sandbox);
+const C=sandbox.window.TTRCache;
+const storage=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),key:i=>[...m.keys()][i],get length(){return m.size}}};
+const store=storage(),signals=storage();let now=1000000,n=0;
+const eq=(a,b,msg)=>{assert.equal(a,b,msg);n++};
+const rejects=async(p,msg)=>{let rejected=false;try{await p}catch{rejected=true}eq(rejected,true,msg)};
+const make=(userId,role,environment='production',competition='c1')=>C.create({storage:store,signals,environment,competition,userId,role,clock:()=>now});
+(async()=>{
+const a=make('u1','admin');await a.get('ttr_reviews',()=>[{id:'private'}]);eq(a.read('ttr_reviews').data[0].id,'private','same context cache hit');
+for(const [u,r,e,c] of [['u2','admin','production','c1'],['u1','observer','production','c1'],['u1','admin','staging','c1'],['u1','admin','production','c2']])eq(make(u,r,e,c).read('ttr_reviews'),null,'scope isolation');
+await rejects(a.get('login_log',()=>[{}]),'audit cache forbidden');await rejects(a.get('profiles',()=>[{}]),'profile cache forbidden');
+const b=make('u2','observer');await b.get('ttr_reviews',()=>[{id:'other'}]);C.retainScope(store,'production','c1','u2','observer');eq(a.read('ttr_reviews'),null,'old scope purged');eq(b.read('ttr_reviews').data[0].id,'other','new scope retained');
+let finish;const late=b.get('ttr_reviews',()=>new Promise(r=>finish=r),{force:true});await Promise.resolve();b.close();C.purge(store);finish([{id:'late'}]);await rejects(late,'late response after logout rejected');eq(store.length,0,'late response cannot repopulate');
+const c=make('u2','match_official');await c.get('ttr_reviews',()=>[{id:'current'}]);eq(c.read('ttr_reviews').data[0].id,'current','new role cache');
+let done;const stale=c.get('ttr_reviews',()=>new Promise(r=>done=r),{force:true});await Promise.resolve();c.invalidate(['ttr_reviews']);done([{id:'stale'}]);await rejects(stale,'invalidation during fetch rejected');eq(c.read('ttr_reviews'),null,'invalidated cache empty');
+await c.get('ttr_reviews',()=>[{id:'fresh'}]);now+=C.TTL.ttr_reviews;eq(c.read('ttr_reviews'),null,'expired cache not fresh');eq(c.read('ttr_reviews',{allowStale:true}).stale,true,'bounded SWR');now+=C.MAX_AGE.ttr_reviews;eq(c.read('ttr_reviews',{allowStale:true}),null,'max age enforced');c.close();await rejects(c.get('ttr_reviews',()=>[]),'closed scope rejects fetch');
+console.log(n+' cache authorization assertions passed');
+})().catch(e=>{throw e});
