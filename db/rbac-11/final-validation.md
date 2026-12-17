@@ -1,0 +1,9 @@
+# RBAC-11E acceptance and RBAC-11F release gate
+
+## RBAC-11E — ACCEPTED / CLOSED
+Evidence: https://github.com/timur-911/ttr-log-staging/actions/runs/50088986618/job/154429769568 ; commit 63e81729384669ecf4f3a0db279c3626fd2b65aa. Logs: dependency preflight 5/5, real API RBAC 117 cases, E01–E12 12/12, migration rehearsal and cleanup successful. INT-BROWSER-01 resolved. Representative legacy, PDF and export coverage; not exhaustive. Node 20 action deprecation warning nonblocking.
+
+## RBAC-11F — OPEN
+SEC-03 exact Supabase dependency version, SEC-04 conservative external-script integrity gate (currently expected FAIL; dynamic loader/worker checks require verified integrity or local assets), SEC-05 literal Notes round-trip without injected DOM (not exhaustive XSS coverage), SEC-06 CSV neutralization and XLSX string types. SEC-03 and SEC-04 are intentionally strict; do not bypass them. Current RC has unpinned Supabase and unverified CDN integrity; resolve on a separate candidate, not Production.
+
+P01 cold login including context setup/close, P02 warm export/journal round trip, P03 authenticated API read, P04 form preparation + save + persisted check, P05 independent API write through observed journal update, P06 XLSX download + re-enable, P07 input through two animation frames. 30 samples each; nearest-rank p50/p95/max, milliseconds. Thresholds 5000/3000/500/1500/3000/5000/300 respectively. These are local synthetic smoke gates, not production latency SLOs. P01/P02/P04 include additional overhead compared with the original single-operation descriptions. Record row counts, errors and actual CI output. No changes to production. Only close F after all checks pass, unresolved issues reviewed, and security/measurement coverage accepted. G requires backup, rollback, migration and Go/No-Go separately.

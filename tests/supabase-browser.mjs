@@ -1,4 +1,5 @@
 import {resolveBrowserDependencies} from './browser-dependencies.mjs';
+import {finalValidation} from './final-validation.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -98,4 +99,5 @@ try{
  await ok('E11 actual cross-user realtime',async()=>{const p=await context();await login(p,'observer');await ready(p,'journal');await waitText(p,'#status',/Connected/);let warm=false;for(let i=0;i<6;i++){const id=randomUUID();assert.ok(!(await api.mo.from('ttr_reviews').insert({...payload,id,notes:'warmup-'+i})).error);try{await waitText(p,'#journalCount',new RegExp('^'+count()+' records'));warm=true;break;}catch{}}assert.ok(warm,'Realtime readiness');const expected=count()+1;const w=await context();await login(w,'mo','index.html');await ready(w,'entry');await create(w,'realtime-independent');await waitText(p,'#journalCount',new RegExp('^'+expected+' records'));assert.ok(byNote('realtime-independent'));});
  await ok('E12 legacy permitted and forbidden operations',async()=>{const p=await context();await login(p,'mo','index.html','legacy');await ready(p,'entry');await create(p,'legacy-allowed');assert.equal(byNote('legacy-allowed').created_by,accounts.mo.id);const q=await context();await login(q,'observer','index.html','legacy');await ready(q,'entry');const before=snapshot();await create(q,'legacy-denied',false);assert.equal(snapshot(),before);});
  assert.equal(passed,12);console.log('REAL BROWSER INTEGRATION PASS 12/12');
+ await finalValidation({dirs,context,login,ready,nav,open,create,byNote,count,waitText,api,payload,XLSX,blocked,errors});
 }finally{for(const c of contexts)await c.close();if(browser)await browser.close();server.close();}

@@ -9,6 +9,7 @@ name: TTR Real Browser Integration
       - 'tests/supabase-rbac-api.mjs'
       - 'tests/supabase-browser.mjs'
       - 'tests/browser-dependencies.mjs'
+      - 'tests/final-validation.mjs'
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -98,9 +99,9 @@ jobs:
           ref: 1c236e8e6e04da3d9605e20a0fb8a618a35b662e
           path: browser-legacy
           persist-credentials: false
-      - name: Real browser integration E01-E12
+      - name: Real browser integration E01-E12 and RBAC-11F final validation
         run: |
-          cp "$GITHUB_WORKSPACE/tests/supabase-browser.mjs" "$RUNNER_TEMP/ttr-fixture/"
+          cp "$GITHUB_WORKSPACE/tests/supabase-browser.mjs" "$GITHUB_WORKSPACE/tests/final-validation.mjs" "$RUNNER_TEMP/ttr-fixture/"
           node "$RUNNER_TEMP/ttr-fixture/supabase-browser.mjs" "$RUNNER_TEMP/local-status.json" "$GITHUB_WORKSPACE/browser-rc" "$GITHUB_WORKSPACE/browser-legacy"
       - name: Stop disposable stack
         if: always()
