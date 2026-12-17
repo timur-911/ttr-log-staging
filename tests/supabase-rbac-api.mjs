@@ -21,7 +21,8 @@ const good=(r,n)=>{assert.ok(!r.error,'unexpected API error '+(r.error?.code||''
 const denied=r=>{assert.ok((r.error&&['42501','PGRST301','PGRST302','PGRST303'].includes(r.error.code))||(!r.error&&Array.isArray(r.data)&&r.data.length===0),'expected authorization denial, got '+(r.error?.code||'rows'));};
 const scalar=(r,v)=>{assert.ok(!r.error,r.error?.code);assert.equal(r.data,v);};
 const snapshot=table=>sql("select md5(coalesce(string_agg(to_jsonb(t)::text,E'\\n' order by to_jsonb(t)::text collate \"C\"),'')) from public."+table+" t;");
-const unchanged=async(table,fn)=>{const before=snapshot(table);denied(await fn());assert.equal(snapshot(table),before,'denied write changed '+table);};
+const unchanged=async(table,fn,check=denied)=>{const before=snapshot(table);const r=await fn();assert.equal(snapshot(table),before,'denied write changed '+table);check(r);};
+const noMemberInsertDenied=r=>{if(r.error?.code==='P0001'){assert.equal(r.error.message,'Select confirmed match teams and players from those teams');console.log('Nonmember INSERT rejected by invoker validation trigger before RLS WITH CHECK');}else denied(r);};
 const qid=id=>lit(id)+'::uuid';
 const readRow=id=>json("select to_jsonb(t) from public.ttr_reviews t where id="+qid(id)+";");
 const role=(a,r)=>sql("update public.profiles set role="+lit(r)+" where user_id="+qid(a.id)+";");
@@ -53,7 +54,7 @@ try{
  for(const a of all)await ok('D02 read matrix '+a.name,async()=>{for(const t of tables){const r=await a.c.from(t).select('*');if(members.includes(a)){const n=Number(sql('select count(*) from public.'+t+';'));good(r,n);assert.ok(n>0);}else denied(r);}});
  const legacy={};for(const a of [owner,m1,m2,obs])legacy[a.name]=sql('select id from public.ttr_reviews where created_by='+qid(a.id)+' order by id limit 1;');
  const fresh={};
- for(const a of all)await ok('D03 create '+a.name,async()=>{const id=randomUUID();const body={...payload,id};if(writers.includes(a)){const r=good(await a.c.from('ttr_reviews').insert(body).select(),1)[0];assert.equal(r.id,id);assert.equal(r.created_by,a.id);assert.equal(r.updated_by,a.id);fresh[a.name]=id;}else await unchanged('ttr_reviews',()=>a.c.from('ttr_reviews').insert(body).select());});
+ for(const a of all)await ok('D03 create '+a.name,async()=>{const id=randomUUID();const body={...payload,id};if(writers.includes(a)){const r=good(await a.c.from('ttr_reviews').insert(body).select(),1)[0];assert.equal(r.id,id);assert.equal(r.created_by,a.id);assert.equal(r.updated_by,a.id);fresh[a.name]=id;}else {if(a===none){scalar(await a.c.rpc('ttr_can_write_reviews'),false);good(await a.c.from('team_matches').select('id').eq('id',1),0);}await unchanged('ttr_reviews',()=>a.c.from('ttr_reviews').insert(body).select(),a===none?noMemberInsertDenied:denied);}});
  for(const a of all)for(const target of [owner,adm,m1,m2,obs])await ok('D04 update '+a.name+' -> '+target.name,async()=>{
   const id=target===obs?legacy.observer:fresh[target.name];const allowed=a===owner||a===adm||((a===m1||a===m2)&&a===target);
   const body={notes:'edit '+a.name+' '+target.name};if(allowed){const before=readRow(id);const r=good(await a.c.from('ttr_reviews').update(body).eq('id',id).select(),1)[0];assert.equal(r.notes,body.notes);assert.equal(r.created_by,before.created_by);assert.equal(r.created_at,before.created_at);assert.equal(r.updated_by,a.id);}else await unchanged('ttr_reviews',()=>a.c.from('ttr_reviews').update(body).eq('id',id).select());
@@ -71,6 +72,7 @@ try{
   if(a===owner||a===adm){good(await a.c.from('ttr_reviews').delete().eq('id',id).select(),1);assert.equal(sql('select count(*) from public.ttr_reviews where id='+qid(id)+';'),'0');}
   else {await unchanged('ttr_reviews',()=>a.c.from('ttr_reviews').delete().eq('id',id).select());good(await owner.c.from('ttr_reviews').delete().eq('id',id).select(),1);}
  });
+ for(const a of [owner,adm,m1,m2,obs])await ok('D07 own delete '+a.name,async()=>{const id=a===obs?legacy.observer:fresh[a.name];if(a===owner||a===adm){const temp=randomUUID();good(await a.c.from('ttr_reviews').insert({...payload,id:temp}).select(),1);good(await a.c.from('ttr_reviews').delete().eq('id',temp).select(),1);assert.equal(sql('select count(*) from public.ttr_reviews where id='+qid(temp)+';'),'0');}else await unchanged('ttr_reviews',()=>a.c.from('ttr_reviews').delete().eq('id',id).select());});
  for(const a of [m1,m2,obs,none,guest])await ok('D08 foreign delete '+a.name,async()=>unchanged('ttr_reviews',()=>a.c.from('ttr_reviews').delete().eq('id',fresh.owner).select()));
  for(const a of all)await ok('D09 role escalation '+a.name,async()=>{
   const target=a.id||obs.id;
@@ -134,5 +136,6 @@ try{
   for(const a of members){assert.ok(!(await a.c.rpc('ttr_log_login')).error);const n=sql('select count(*) from public.login_log;');assert.ok(!(await a.c.rpc('ttr_log_login')).error);assert.equal(sql('select count(*) from public.login_log;'),n);}
   const before=snapshot('login_log');assert.ok((await none.c.rpc('ttr_log_login')).error);assert.equal(snapshot('login_log'),before);
  });
+ assert.equal(passed,117,'complete planned matrix');
  console.log('REAL API RBAC PASS '+passed+' cases');
 }finally{for(const c of clients){await c.removeAllChannels();await c.auth.signOut();}}
