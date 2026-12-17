@@ -15,13 +15,13 @@
  function paint(){const a=attempt;if(typeof root.requestAnimationFrame==='function')root.requestAnimationFrame(()=>root.requestAnimationFrame(()=>{if(a===attempt&&!root.document?.hidden)mark('workspace.paint');}));}
  function nav(){try{const n=perf?.getEntriesByType?.('navigation')?.[0];if(!n)return null;return {type:['navigate','reload','back_forward','prerender'].includes(n.type)?n.type:'unknown',responseEndMs:round(n.responseEnd),domContentLoadedMs:round(n.domContentLoadedEventEnd),loadEndMs:round(n.loadEventEnd),transferBytes:n.transferSize||0};}catch{return null;}}
  // Allowlist static asset identities only. Never retain API URLs, query strings or extension URLs.
- const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js','dashboard-bundle.js','statistics-bundle.js']);
+ const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js','dashboard-bundle.js','statistics-bundle.js','supabase.js','d3.min.js','xlsx.full.min.js','pdf.min.js','pdf.worker.min.js']);
  const externalAssets=new Map([
-  ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2','supabase-js'],
-  ['https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js','d3'],
-  ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','xlsx'],
-  ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','pdfjs'],
-  ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js','pdf-worker']
+  ['vendor/supabase.js','supabase-js'],
+  ['vendor/d3.min.js','d3'],
+  ['vendor/xlsx.full.min.js','xlsx'],
+  ['vendor/pdf.min.js','pdfjs'],
+  ['vendor/pdf.worker.min.js','pdf-worker']
  ]);
  function resources(){
   try{
@@ -30,7 +30,7 @@
     let u;try{u=new URL(r.name);}catch{return [];}
     const file=u.pathname.split('/').pop();
     const same=u.origin===base.origin&&u.pathname===new URL(file,base).pathname;
-    const asset=same&&localAssets.has(file)?file:externalAssets.get(u.origin+u.pathname);
+    const asset=same&&localAssets.has(file)?file:(u.origin===base.origin&&u.pathname===new URL('vendor/'+file,base).pathname?externalAssets.get('vendor/'+file):null);
     if(!asset)return [];
     return [{asset,initiator:['script','link','css','other','fetch'].includes(r.initiatorType)?r.initiatorType:'other',startMs:round(r.startTime),durationMs:round(r.duration),responseEndMs:round(r.responseEnd),transferBytes:r.transferSize||0,encodedBytes:r.encodedBodySize||0,decodedBytes:r.decodedBodySize||0}];
    }).slice(0,100);
