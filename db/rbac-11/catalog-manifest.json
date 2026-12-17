@@ -1,0 +1,4504 @@
+{
+  "columns": [
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "challenge_types",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "label",
+      "relname": "challenge_types",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "boolean",
+      "attnum": 3,
+      "attname": "service_related",
+      "relname": "challenge_types",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 1,
+      "attname": "competition_id",
+      "relname": "competition_entries",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 2,
+      "attname": "player_id",
+      "relname": "competition_entries",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "team_code",
+      "relname": "competition_entries",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "competitions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "name",
+      "relname": "competitions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "date",
+      "attnum": 3,
+      "attname": "starts_on",
+      "relname": "competitions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "date",
+      "attnum": 4,
+      "attname": "ends_on",
+      "relname": "competitions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 5,
+      "attname": "timezone",
+      "relname": "competitions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 6,
+      "attname": "regulation_version",
+      "relname": "competitions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "login_log",
+      "attnotnull": true,
+      "attidentity": "a",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "uuid",
+      "attnum": 2,
+      "attname": "user_id",
+      "relname": "login_log",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "uuid",
+      "attnum": 3,
+      "attname": "session_id",
+      "relname": "login_log",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 4,
+      "attname": "email",
+      "relname": "login_log",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 5,
+      "attname": "role",
+      "relname": "login_log",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "now()",
+      "typ": "timestamp with time zone",
+      "attnum": 6,
+      "attname": "logged_at",
+      "relname": "login_log",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "officials",
+      "attnotnull": true,
+      "attidentity": "a",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "name",
+      "relname": "officials",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "association_code",
+      "relname": "officials",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "players",
+      "attnotnull": true,
+      "attidentity": "a",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "name",
+      "relname": "players",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "sex",
+      "relname": "players",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "uuid",
+      "attnum": 1,
+      "attname": "user_id",
+      "relname": "profiles",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "role",
+      "relname": "profiles",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "review_decisions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 2,
+      "attname": "challenge_type_id",
+      "relname": "review_decisions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "label",
+      "relname": "review_decisions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "false",
+      "typ": "boolean",
+      "attnum": 4,
+      "attname": "inconclusive",
+      "relname": "review_decisions",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "a",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "competition_id",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "date",
+      "attnum": 3,
+      "attname": "match_date",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 4,
+      "attname": "session_number",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "time without time zone",
+      "attnum": 5,
+      "attname": "scheduled_time",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 6,
+      "attname": "time_qualifier",
+      "relname": "team_matches",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 7,
+      "attname": "table_number",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 8,
+      "attname": "stage",
+      "relname": "team_matches",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 9,
+      "attname": "team_a",
+      "relname": "team_matches",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 10,
+      "attname": "team_b",
+      "relname": "team_matches",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 11,
+      "attname": "umpire_id",
+      "relname": "team_matches",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 12,
+      "attname": "assistant_umpire_id",
+      "relname": "team_matches",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 1,
+      "attname": "code",
+      "relname": "teams",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "name",
+      "relname": "teams",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "gen_random_uuid()",
+      "typ": "uuid",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "competition_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 3,
+      "attname": "match_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 4,
+      "attname": "umpire_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 5,
+      "attname": "assistant_umpire_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 6,
+      "attname": "individual_match_number",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 7,
+      "attname": "discipline",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 8,
+      "attname": "challenger_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 9,
+      "attname": "subject_player_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 10,
+      "attname": "challenge_type_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 11,
+      "attname": "decision_id",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 12,
+      "attname": "challenge_target",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 13,
+      "attname": "calling_official",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 14,
+      "attname": "outcome",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "\nCASE\n    WHEN (outcome = 'inconclusive'::text) THEN 'Inconclusive'::text\n    WHEN ((challenge_target = 'official'::text) AND (outcome = 'successful'::text)) THEN 'U/AU call NOT correct'::text\n    WHEN (challenge_target = 'official'::text) THEN 'U/AU call correct'::text\n    WHEN (outcome = 'successful'::text) THEN 'Challenging opponent correct'::text\n    ELSE 'Challenging opponent NOT correct'::text\nEND",
+      "typ": "text",
+      "attnum": 15,
+      "attname": "report_category",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": "s"
+    },
+    {
+      "def": null,
+      "typ": "numeric(5,2)",
+      "attnum": 16,
+      "attname": "measured_angle",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "numeric(7,2)",
+      "attnum": 17,
+      "attname": "measured_height",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 18,
+      "attname": "game_number",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 19,
+      "attname": "score_a",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "smallint",
+      "attnum": 20,
+      "attname": "score_b",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 21,
+      "attname": "notes",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "auth.uid()",
+      "typ": "uuid",
+      "attnum": 22,
+      "attname": "created_by",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "now()",
+      "typ": "timestamp with time zone",
+      "attnum": 23,
+      "attname": "created_at",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "now()",
+      "typ": "timestamp with time zone",
+      "attnum": 24,
+      "attname": "updated_at",
+      "relname": "ttr_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "uuid",
+      "attnum": 25,
+      "attname": "updated_by",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "numeric(5,2)",
+      "attnum": 26,
+      "attname": "minimum_ball_visibility",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 27,
+      "attname": "visibility_aspect",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "numeric(5,2)",
+      "attnum": 28,
+      "attname": "ball_strike_visibility",
+      "relname": "ttr_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "snapshot_id",
+      "relname": "ttr_sheet_observations",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "sheet",
+      "relname": "ttr_sheet_observations",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "source_cell",
+      "relname": "ttr_sheet_observations",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 4,
+      "attname": "kind",
+      "relname": "ttr_sheet_observations",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "jsonb",
+      "attnum": 5,
+      "attname": "payload",
+      "relname": "ttr_sheet_observations",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "id",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": true,
+      "attidentity": "a",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "competition_id",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "spreadsheet_id",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "now()",
+      "typ": "timestamp with time zone",
+      "attnum": 4,
+      "attname": "captured_at",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "jsonb",
+      "attnum": 5,
+      "attname": "source_data",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 6,
+      "attname": "source_filename",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 7,
+      "attname": "source_scope",
+      "relname": "ttr_sheet_snapshots",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "bigint",
+      "attnum": 1,
+      "attname": "snapshot_id",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 2,
+      "attname": "competition_id",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 3,
+      "attname": "sheet",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 4,
+      "attname": "source_cell",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 5,
+      "attname": "kind",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "jsonb",
+      "attnum": 6,
+      "attname": "source_payload",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 7,
+      "attname": "source_reconciliation_status",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 8,
+      "attname": "record_status",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "integer",
+      "attnum": 9,
+      "attname": "challenge_type_id",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 10,
+      "attname": "challenge_target",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 11,
+      "attname": "reported_official",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 12,
+      "attname": "reported_call_result",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 13,
+      "attname": "challenge_outcome",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "numeric(5,2)",
+      "attnum": 14,
+      "attname": "measured_angle",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "numeric(5,2)",
+      "attnum": 15,
+      "attname": "reported_visibility_pct",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "numeric(7,2)",
+      "attnum": 16,
+      "attname": "reported_height_cm",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 17,
+      "attname": "source_player_cell",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "jsonb",
+      "attnum": 18,
+      "attname": "source_player_payload",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 19,
+      "attname": "server_player_name",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 20,
+      "attname": "server_team_code",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "text",
+      "attnum": 21,
+      "attname": "player_link_status",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": "now()",
+      "typ": "timestamp with time zone",
+      "attnum": 22,
+      "attname": "imported_at",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": true,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "date",
+      "attnum": 23,
+      "attname": "reported_match_date",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "integer",
+      "attnum": 24,
+      "attname": "reported_table_number",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    },
+    {
+      "def": null,
+      "typ": "date",
+      "attnum": 25,
+      "attname": "observed_through_date",
+      "relname": "ttr_supplemental_reviews",
+      "attnotnull": false,
+      "attidentity": "",
+      "attgenerated": ""
+    }
+  ],
+  "constraints": [
+    {
+      "def": "CHECK ((ends_on >= starts_on))",
+      "conname": "competitions_check",
+      "contype": "c",
+      "relname": "competitions"
+    },
+    {
+      "def": "CHECK ((sex = ANY (ARRAY['M'::text, 'F'::text])))",
+      "conname": "players_sex_check",
+      "contype": "c",
+      "relname": "players"
+    },
+    {
+      "def": "CHECK ((role = ANY (ARRAY['admin'::text, 'observer'::text])))",
+      "conname": "profiles_role_check",
+      "contype": "c",
+      "relname": "profiles"
+    },
+    {
+      "def": "CHECK ((team_a <> team_b))",
+      "conname": "team_matches_check",
+      "contype": "c",
+      "relname": "team_matches"
+    },
+    {
+      "def": "CHECK ((umpire_id <> assistant_umpire_id))",
+      "conname": "team_matches_check1",
+      "contype": "c",
+      "relname": "team_matches"
+    },
+    {
+      "def": "CHECK ((table_number > 0))",
+      "conname": "team_matches_table_number_check",
+      "contype": "c",
+      "relname": "team_matches"
+    },
+    {
+      "def": "CHECK ((calling_official = ANY (ARRAY['U'::text, 'AU'::text])))",
+      "conname": "ttr_reviews_calling_official_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((challenge_target = ANY (ARRAY['official'::text, 'opponent'::text])))",
+      "conname": "ttr_reviews_challenge_target_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((umpire_id <> assistant_umpire_id))",
+      "conname": "ttr_reviews_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((challenge_target = 'official'::text) OR (calling_official IS NULL)))",
+      "conname": "ttr_reviews_check1",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((challenge_target = 'official'::text) OR (challenge_type_id = ANY (ARRAY[3, 4, 5, 6, 7, 10]))))",
+      "conname": "ttr_reviews_check2",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((measured_angle IS NULL) OR (challenge_type_id = 4)))",
+      "conname": "ttr_reviews_check3",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((measured_height IS NULL) OR (challenge_type_id = 3)))",
+      "conname": "ttr_reviews_check4",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((score_a IS NULL) = (score_b IS NULL)))",
+      "conname": "ttr_reviews_check5",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((discipline = ANY (ARRAY['MS'::text, 'WS'::text, 'MD'::text, 'WD'::text, 'XD'::text])))",
+      "conname": "ttr_reviews_discipline_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((game_number > 0))",
+      "conname": "ttr_reviews_game_number_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((individual_match_number > 0))",
+      "conname": "ttr_reviews_individual_match_number_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((measured_angle >= (0)::numeric) AND (measured_angle <= (180)::numeric)))",
+      "conname": "ttr_reviews_measured_angle_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((measured_height >= (0)::numeric))",
+      "conname": "ttr_reviews_measured_height_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((outcome = ANY (ARRAY['successful'::text, 'unsuccessful'::text, 'inconclusive'::text])))",
+      "conname": "ttr_reviews_outcome_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((score_a >= 0))",
+      "conname": "ttr_reviews_score_a_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((score_b >= 0))",
+      "conname": "ttr_reviews_score_b_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((((visibility_aspect IS NULL) OR ((challenge_type_id = 5) AND (visibility_aspect = ANY (ARRAY['minimum'::text, 'strike'::text])))) AND ((ball_strike_visibility IS NULL) OR ((challenge_type_id = 5) AND (NOT (visibility_aspect IS DISTINCT FROM 'strike'::text)) AND ((ball_strike_visibility >= (0)::numeric) AND (ball_strike_visibility <= (100)::numeric)))) AND ((minimum_ball_visibility IS NULL) OR ((ball_strike_visibility IS NULL) AND (visibility_aspect IS DISTINCT FROM 'strike'::text)))))",
+      "conname": "ttr_visibility_aspect_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK (((minimum_ball_visibility IS NULL) OR ((challenge_type_id = 5) AND ((minimum_ball_visibility >= (0)::numeric) AND (minimum_ball_visibility <= (100)::numeric)))))",
+      "conname": "ttr_visibility_check",
+      "contype": "c",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "CHECK ((challenge_outcome = ANY (ARRAY['successful'::text, 'unsuccessful'::text, 'inconclusive'::text])))",
+      "conname": "ttr_supplemental_reviews_challenge_outcome_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK ((challenge_target = ANY (ARRAY['official'::text, 'opponent'::text])))",
+      "conname": "ttr_supplemental_reviews_challenge_target_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK (((record_status <> 'included_angle'::text) OR ((challenge_type_id = 4) AND (measured_angle IS NOT NULL))))",
+      "conname": "ttr_supplemental_reviews_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK (((record_status <> 'included_other'::text) OR ((challenge_type_id <> 4) AND (challenge_target = 'official'::text) AND (reported_official IS NOT NULL) AND (challenge_outcome = ANY (ARRAY['successful'::text, 'unsuccessful'::text])) AND ((reported_match_date IS NOT NULL) OR (source_reconciliation_status = 'USER_CONFIRMED_AGGREGATE_RECONCILIATION'::text)))))",
+      "conname": "ttr_supplemental_reviews_included_other_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK (((measured_angle >= (0)::numeric) AND (measured_angle <= (180)::numeric)))",
+      "conname": "ttr_supplemental_reviews_measured_angle_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK ((player_link_status = ANY (ARRAY['direct_player_source'::text, 'unique_angle_candidate'::text])))",
+      "conname": "ttr_supplemental_reviews_player_link_status_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK ((record_status = ANY (ARRAY['included_angle'::text, 'included_other'::text, 'pending_review'::text])))",
+      "conname": "ttr_supplemental_reviews_record_status_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK ((reported_height_cm >= (0)::numeric))",
+      "conname": "ttr_supplemental_reviews_reported_height_cm_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK ((reported_table_number > 0))",
+      "conname": "ttr_supplemental_reviews_reported_table_number_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "CHECK (((reported_visibility_pct >= (0)::numeric) AND (reported_visibility_pct <= (100)::numeric)))",
+      "conname": "ttr_supplemental_reviews_reported_visibility_pct_check",
+      "contype": "c",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (competition_id) REFERENCES competitions(id)",
+      "conname": "competition_entries_competition_id_fkey",
+      "contype": "f",
+      "relname": "competition_entries"
+    },
+    {
+      "def": "FOREIGN KEY (player_id) REFERENCES players(id)",
+      "conname": "competition_entries_player_id_fkey",
+      "contype": "f",
+      "relname": "competition_entries"
+    },
+    {
+      "def": "FOREIGN KEY (team_code) REFERENCES teams(code)",
+      "conname": "competition_entries_team_code_fkey",
+      "contype": "f",
+      "relname": "competition_entries"
+    },
+    {
+      "def": "FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+      "conname": "profiles_user_id_fkey",
+      "contype": "f",
+      "relname": "profiles"
+    },
+    {
+      "def": "FOREIGN KEY (challenge_type_id) REFERENCES challenge_types(id)",
+      "conname": "review_decisions_challenge_type_id_fkey",
+      "contype": "f",
+      "relname": "review_decisions"
+    },
+    {
+      "def": "FOREIGN KEY (assistant_umpire_id) REFERENCES officials(id)",
+      "conname": "team_matches_assistant_umpire_id_fkey",
+      "contype": "f",
+      "relname": "team_matches"
+    },
+    {
+      "def": "FOREIGN KEY (competition_id) REFERENCES competitions(id)",
+      "conname": "team_matches_competition_id_fkey",
+      "contype": "f",
+      "relname": "team_matches"
+    },
+    {
+      "def": "FOREIGN KEY (team_a) REFERENCES teams(code)",
+      "conname": "team_matches_team_a_fkey",
+      "contype": "f",
+      "relname": "team_matches"
+    },
+    {
+      "def": "FOREIGN KEY (team_b) REFERENCES teams(code)",
+      "conname": "team_matches_team_b_fkey",
+      "contype": "f",
+      "relname": "team_matches"
+    },
+    {
+      "def": "FOREIGN KEY (umpire_id) REFERENCES officials(id)",
+      "conname": "team_matches_umpire_id_fkey",
+      "contype": "f",
+      "relname": "team_matches"
+    },
+    {
+      "def": "FOREIGN KEY (assistant_umpire_id) REFERENCES officials(id)",
+      "conname": "ttr_reviews_assistant_umpire_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (challenge_type_id) REFERENCES challenge_types(id)",
+      "conname": "ttr_reviews_challenge_type_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (competition_id, challenger_id) REFERENCES competition_entries(competition_id, player_id)",
+      "conname": "ttr_reviews_competition_id_challenger_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (competition_id, subject_player_id) REFERENCES competition_entries(competition_id, player_id)",
+      "conname": "ttr_reviews_competition_id_subject_player_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (created_by) REFERENCES auth.users(id)",
+      "conname": "ttr_reviews_created_by_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (decision_id, challenge_type_id) REFERENCES review_decisions(id, challenge_type_id)",
+      "conname": "ttr_reviews_decision_id_challenge_type_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (match_id, competition_id) REFERENCES team_matches(id, competition_id)",
+      "conname": "ttr_reviews_match_id_competition_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (umpire_id) REFERENCES officials(id)",
+      "conname": "ttr_reviews_umpire_id_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (updated_by) REFERENCES auth.users(id)",
+      "conname": "ttr_reviews_updated_by_fkey",
+      "contype": "f",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (snapshot_id) REFERENCES ttr_sheet_snapshots(id)",
+      "conname": "ttr_sheet_observations_snapshot_id_fkey",
+      "contype": "f",
+      "relname": "ttr_sheet_observations"
+    },
+    {
+      "def": "FOREIGN KEY (competition_id) REFERENCES competitions(id)",
+      "conname": "ttr_sheet_snapshots_competition_id_fkey",
+      "contype": "f",
+      "relname": "ttr_sheet_snapshots"
+    },
+    {
+      "def": "FOREIGN KEY (competition_id) REFERENCES competitions(id)",
+      "conname": "ttr_supplemental_reviews_competition_id_fkey",
+      "contype": "f",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "FOREIGN KEY (snapshot_id, sheet, source_cell) REFERENCES ttr_sheet_observations(snapshot_id, sheet, source_cell)",
+      "conname": "ttr_supplemental_reviews_snapshot_id_sheet_source_cell_fkey",
+      "contype": "f",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "challenge_types_pkey",
+      "contype": "p",
+      "relname": "challenge_types"
+    },
+    {
+      "def": "PRIMARY KEY (competition_id, player_id)",
+      "conname": "competition_entries_pkey",
+      "contype": "p",
+      "relname": "competition_entries"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "competitions_pkey",
+      "contype": "p",
+      "relname": "competitions"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "login_log_pkey",
+      "contype": "p",
+      "relname": "login_log"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "officials_pkey",
+      "contype": "p",
+      "relname": "officials"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "players_pkey",
+      "contype": "p",
+      "relname": "players"
+    },
+    {
+      "def": "PRIMARY KEY (user_id)",
+      "conname": "profiles_pkey",
+      "contype": "p",
+      "relname": "profiles"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "review_decisions_pkey",
+      "contype": "p",
+      "relname": "review_decisions"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "team_matches_pkey",
+      "contype": "p",
+      "relname": "team_matches"
+    },
+    {
+      "def": "PRIMARY KEY (code)",
+      "conname": "teams_pkey",
+      "contype": "p",
+      "relname": "teams"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "ttr_reviews_pkey",
+      "contype": "p",
+      "relname": "ttr_reviews"
+    },
+    {
+      "def": "PRIMARY KEY (snapshot_id, sheet, source_cell)",
+      "conname": "ttr_sheet_observations_pkey",
+      "contype": "p",
+      "relname": "ttr_sheet_observations"
+    },
+    {
+      "def": "PRIMARY KEY (id)",
+      "conname": "ttr_sheet_snapshots_pkey",
+      "contype": "p",
+      "relname": "ttr_sheet_snapshots"
+    },
+    {
+      "def": "PRIMARY KEY (snapshot_id, sheet, source_cell)",
+      "conname": "ttr_supplemental_reviews_pkey",
+      "contype": "p",
+      "relname": "ttr_supplemental_reviews"
+    },
+    {
+      "def": "UNIQUE (label)",
+      "conname": "challenge_types_label_key",
+      "contype": "u",
+      "relname": "challenge_types"
+    },
+    {
+      "def": "UNIQUE (session_id)",
+      "conname": "login_log_session_id_key",
+      "contype": "u",
+      "relname": "login_log"
+    },
+    {
+      "def": "UNIQUE (name, association_code)",
+      "conname": "officials_name_association_code_key",
+      "contype": "u",
+      "relname": "officials"
+    },
+    {
+      "def": "UNIQUE (name, sex)",
+      "conname": "players_name_sex_key",
+      "contype": "u",
+      "relname": "players"
+    },
+    {
+      "def": "UNIQUE (id, challenge_type_id)",
+      "conname": "review_decisions_id_challenge_type_id_key",
+      "contype": "u",
+      "relname": "review_decisions"
+    },
+    {
+      "def": "UNIQUE (competition_id, match_date, scheduled_time, table_number)",
+      "conname": "team_matches_competition_id_match_date_scheduled_time_table_key",
+      "contype": "u",
+      "relname": "team_matches"
+    },
+    {
+      "def": "UNIQUE (id, competition_id)",
+      "conname": "team_matches_id_competition_id_key",
+      "contype": "u",
+      "relname": "team_matches"
+    }
+  ],
+  "views": [
+    {
+      "def": " SELECT r.competition_id,\n    'TTR Log'::text AS data_source,\n    ('log:'::text || (r.id)::text) AS observation_key,\n    r.id AS review_id,\n    NULL::bigint AS snapshot_id,\n    NULL::text AS source_sheet,\n    NULL::text AS source_cell,\n    r.match_id,\n    m.match_date,\n    (m.table_number)::integer AS table_number,\n    r.discipline,\n    r.challenge_target,\n        CASE r.calling_official\n            WHEN 'U'::text THEN u.name\n            WHEN 'AU'::text THEN a.name\n            ELSE NULL::text\n        END AS calling_official,\n    r.calling_official AS calling_role,\n    p.name AS challenger_name,\n    sp.name AS server_player_name,\n    ( SELECT\n                CASE\n                    WHEN (count(DISTINCT e.team_code) = 1) THEN min(e.team_code)\n                    ELSE NULL::text\n                END AS \"case\"\n           FROM competition_entries e\n          WHERE ((e.competition_id = r.competition_id) AND (e.player_id = r.subject_player_id))) AS server_team_code,\n        CASE\n            WHEN (sp.id IS NOT NULL) THEN 'native_record'::text\n            ELSE NULL::text\n        END AS player_link_status,\n    (r.measured_angle)::numeric AS measured_angle,\n    (r.measured_angle <= (30)::numeric) AS measured_legal,\n    r.outcome AS challenge_outcome,\n    'native_record'::text AS outcome_basis,\n        CASE\n            WHEN ((r.challenge_target = 'official'::text) AND (r.outcome = 'unsuccessful'::text)) THEN 'Correct call'::text\n            WHEN ((r.challenge_target = 'official'::text) AND (r.outcome = 'successful'::text)) THEN 'Wrong call'::text\n            WHEN (r.outcome = 'inconclusive'::text) THEN 'Inconclusive'::text\n            ELSE NULL::text\n        END AS reported_call_result,\n    r.created_at AS recorded_at\n   FROM (((((ttr_reviews r\n     LEFT JOIN team_matches m ON ((m.id = r.match_id)))\n     LEFT JOIN officials u ON ((u.id = r.umpire_id)))\n     LEFT JOIN officials a ON ((a.id = r.assistant_umpire_id)))\n     LEFT JOIN players p ON ((p.id = r.challenger_id)))\n     LEFT JOIN players sp ON ((sp.id = r.subject_player_id)))\n  WHERE ((r.challenge_type_id = 4) AND (r.measured_angle >= (0)::numeric) AND (r.measured_angle <= (180)::numeric))\nUNION ALL\n SELECT s.competition_id,\n    'Google Sheets'::text AS data_source,\n    ((((('sheet:'::text || (s.snapshot_id)::text) || ':'::text) || s.sheet) || ':'::text) || s.source_cell) AS observation_key,\n    NULL::uuid AS review_id,\n    s.snapshot_id,\n    s.sheet AS source_sheet,\n    s.source_cell,\n    NULL::bigint AS match_id,\n    s.reported_match_date AS match_date,\n    s.reported_table_number AS table_number,\n    NULL::text AS discipline,\n    s.challenge_target,\n    s.reported_official AS calling_official,\n    NULL::text AS calling_role,\n    NULL::text AS challenger_name,\n    s.server_player_name,\n    s.server_team_code,\n    s.player_link_status,\n    (s.measured_angle)::numeric AS measured_angle,\n    (s.measured_angle <= (30)::numeric) AS measured_legal,\n    s.challenge_outcome,\n        CASE\n            WHEN (s.challenge_outcome IS NOT NULL) THEN 'derived_from_report_call_result'::text\n            ELSE NULL::text\n        END AS outcome_basis,\n    s.reported_call_result,\n    NULL::timestamp with time zone AS recorded_at\n   FROM ttr_supplemental_angles_available s;",
+      "relname": "ttr_analytics_angle_observations",
+      "reloptions": [
+        "security_invoker=true"
+      ]
+    },
+    {
+      "def": " SELECT r.competition_id,\n    'TTR Log'::text AS data_source,\n    ('log:'::text || (r.id)::text) AS observation_key,\n    r.id AS review_id,\n    (r.challenge_type_id)::integer AS challenge_type_id,\n    r.challenge_target,\n    r.outcome AS challenge_outcome,\n    r.report_category,\n    r.match_id,\n    m.match_date,\n    (m.table_number)::integer AS table_number,\n    r.discipline,\n    m.team_a,\n    m.team_b,\n        CASE r.calling_official\n            WHEN 'U'::text THEN u.name\n            WHEN 'AU'::text THEN a.name\n            ELSE NULL::text\n        END AS calling_official,\n    r.calling_official AS calling_role,\n        CASE r.calling_official\n            WHEN 'U'::text THEN u.id\n            WHEN 'AU'::text THEN a.id\n            ELSE NULL::bigint\n        END AS caller_id,\n    p.name AS challenger_name,\n    sp.name AS subject_name,\n    ( SELECT\n                CASE\n                    WHEN (count(DISTINCT e.team_code) = 1) THEN min(e.team_code)\n                    ELSE NULL::text\n                END AS \"case\"\n           FROM competition_entries e\n          WHERE ((e.competition_id = r.competition_id) AND (e.player_id = r.challenger_id))) AS challenger_team,\n    ( SELECT\n                CASE\n                    WHEN (count(DISTINCT e.team_code) = 1) THEN min(e.team_code)\n                    ELSE NULL::text\n                END AS \"case\"\n           FROM competition_entries e\n          WHERE ((e.competition_id = r.competition_id) AND (e.player_id = r.subject_player_id))) AS subject_team,\n    'native_record'::text AS player_link_status,\n    (r.measured_angle)::numeric AS measured_angle,\n    (r.measured_height)::numeric AS measured_height,\n    (r.minimum_ball_visibility)::numeric AS minimum_ball_visibility,\n    (r.ball_strike_visibility)::numeric AS ball_strike_visibility,\n    r.visibility_aspect,\n    r.created_at AS recorded_at,\n    NULL::bigint AS snapshot_id,\n    NULL::text AS source_sheet,\n    NULL::text AS source_cell,\n    'native_record'::text AS outcome_basis\n   FROM (((((ttr_reviews r\n     LEFT JOIN team_matches m ON ((m.id = r.match_id)))\n     LEFT JOIN officials u ON ((u.id = r.umpire_id)))\n     LEFT JOIN officials a ON ((a.id = r.assistant_umpire_id)))\n     LEFT JOIN players p ON ((p.id = r.challenger_id)))\n     LEFT JOIN players sp ON ((sp.id = r.subject_player_id)))\nUNION ALL\n SELECT s.competition_id,\n    s.data_source,\n    s.observation_key,\n    NULL::uuid AS review_id,\n    4 AS challenge_type_id,\n    s.challenge_target,\n    s.challenge_outcome,\n        CASE s.reported_call_result\n            WHEN 'Correct call'::text THEN 'U/AU call correct'::text\n            WHEN 'Wrong call'::text THEN 'U/AU call NOT correct'::text\n            ELSE NULL::text\n        END AS report_category,\n    NULL::bigint AS match_id,\n    s.match_date,\n    s.table_number,\n    NULL::text AS discipline,\n    NULL::text AS team_a,\n    NULL::text AS team_b,\n    s.calling_official,\n    NULL::text AS calling_role,\n    ( SELECT\n                CASE\n                    WHEN (count(*) = 1) THEN min(o.id)\n                    ELSE NULL::bigint\n                END AS \"case\"\n           FROM officials o\n          WHERE (o.name = s.calling_official)) AS caller_id,\n    NULL::text AS challenger_name,\n    s.server_player_name AS subject_name,\n    NULL::text AS challenger_team,\n    s.server_team_code AS subject_team,\n    s.player_link_status,\n    s.measured_angle,\n    NULL::numeric AS measured_height,\n    NULL::numeric AS minimum_ball_visibility,\n    NULL::numeric AS ball_strike_visibility,\n    NULL::text AS visibility_aspect,\n    NULL::timestamp with time zone AS recorded_at,\n    s.snapshot_id,\n    s.source_sheet,\n    s.source_cell,\n    s.outcome_basis\n   FROM ttr_analytics_angle_observations s\n  WHERE ((s.data_source = 'Google Sheets'::text) AND (s.challenge_outcome IS DISTINCT FROM 'inconclusive'::text))\nUNION ALL\n SELECT s.competition_id,\n    'Google Sheets'::text AS data_source,\n    ((((('sheet:'::text || s.snapshot_id) || ':'::text) || s.sheet) || ':'::text) || s.source_cell) AS observation_key,\n    NULL::uuid AS review_id,\n    s.challenge_type_id,\n    s.challenge_target,\n    s.challenge_outcome,\n        CASE s.reported_call_result\n            WHEN 'Correct call'::text THEN 'U/AU call correct'::text\n            WHEN 'Wrong call'::text THEN 'U/AU call NOT correct'::text\n            ELSE NULL::text\n        END AS report_category,\n    NULL::bigint AS match_id,\n    s.reported_match_date AS match_date,\n    s.reported_table_number AS table_number,\n    NULL::text AS discipline,\n    NULL::text AS team_a,\n    NULL::text AS team_b,\n    s.reported_official AS calling_official,\n    NULL::text AS calling_role,\n    ( SELECT\n                CASE\n                    WHEN (count(*) = 1) THEN min(o.id)\n                    ELSE NULL::bigint\n                END AS \"case\"\n           FROM officials o\n          WHERE (o.name = s.reported_official)) AS caller_id,\n    NULL::text AS challenger_name,\n    s.server_player_name AS subject_name,\n    NULL::text AS challenger_team,\n    s.server_team_code AS subject_team,\n    s.player_link_status,\n    NULL::numeric AS measured_angle,\n    s.reported_height_cm AS measured_height,\n    NULL::numeric AS minimum_ball_visibility,\n    NULL::numeric AS ball_strike_visibility,\n    NULL::text AS visibility_aspect,\n    NULL::timestamp with time zone AS recorded_at,\n    s.snapshot_id,\n    s.sheet AS source_sheet,\n    s.source_cell,\n    'derived_from_report_call_result'::text AS outcome_basis\n   FROM ttr_supplemental_reviews s\n  WHERE ((s.record_status = 'included_other'::text) AND (s.snapshot_id = ( SELECT max(t.snapshot_id) AS max\n           FROM ttr_supplemental_reviews t\n          WHERE (t.competition_id = s.competition_id))));",
+      "relname": "ttr_analytics_observations",
+      "reloptions": [
+        "security_invoker=true"
+      ]
+    },
+    {
+      "def": " SELECT snapshot_id,\n    competition_id,\n    sheet,\n    source_cell,\n    kind,\n    source_payload,\n    source_reconciliation_status,\n    record_status,\n    challenge_type_id,\n    challenge_target,\n    reported_official,\n    reported_call_result,\n    challenge_outcome,\n    measured_angle,\n    reported_visibility_pct,\n    reported_height_cm,\n    source_player_cell,\n    source_player_payload,\n    server_player_name,\n    server_team_code,\n    player_link_status,\n    imported_at,\n    reported_match_date,\n    reported_table_number,\n    observed_through_date\n   FROM ttr_supplemental_reviews s\n  WHERE ((record_status = 'included_angle'::text) AND (snapshot_id = ( SELECT max(t.snapshot_id) AS max\n           FROM ttr_supplemental_reviews t\n          WHERE (t.competition_id = s.competition_id))) AND (NOT (EXISTS ( SELECT 1\n           FROM ((ttr_reviews r\n             LEFT JOIN team_matches m ON ((m.id = r.match_id)))\n             LEFT JOIN officials o ON ((o.id =\n                CASE r.calling_official\n                    WHEN 'U'::text THEN r.umpire_id\n                    WHEN 'AU'::text THEN r.assistant_umpire_id\n                    ELSE NULL::bigint\n                END)))\n          WHERE ((r.competition_id = s.competition_id) AND (r.challenge_type_id = 4) AND (r.measured_angle = s.measured_angle) AND ((s.observed_through_date IS NULL) OR (m.match_date <= s.observed_through_date)) AND ((s.reported_match_date IS NULL) OR ((m.match_date = s.reported_match_date) AND (m.table_number = s.reported_table_number) AND (r.challenge_target = s.challenge_target) AND (r.outcome = s.challenge_outcome) AND (o.name = s.reported_official))))))));",
+      "relname": "ttr_supplemental_angles_available",
+      "reloptions": [
+        "security_invoker=true"
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "def": "CREATE OR REPLACE FUNCTION public.rls_auto_enable()\n RETURNS event_trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'pg_catalog'\nAS $function$\nDECLARE\n  cmd record;\n  tbl name;\nBEGIN\n  FOR cmd IN\n    SELECT *\n    FROM pg_event_trigger_ddl_commands()\n    WHERE command_tag IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')\n      AND object_type IN ('table','partitioned table')\n  LOOP\n     IF cmd.schema_name IS NOT NULL AND cmd.schema_name IN ('public') AND cmd.schema_name NOT IN ('pg_catalog','information_schema') AND cmd.schema_name NOT LIKE 'pg_toast%' AND cmd.schema_name NOT LIKE 'pg_temp%' THEN\n      BEGIN\n        SELECT c.relname INTO tbl FROM pg_catalog.pg_class c WHERE c.oid = cmd.objid;\n        EXECUTE format('alter table if exists %I.%I enable row level security', cmd.schema_name, tbl);\n        RAISE LOG 'rls_auto_enable: enabled RLS on %', cmd.object_identity;\n      EXCEPTION\n        WHEN OTHERS THEN\n          RAISE LOG 'rls_auto_enable: failed to enable RLS on %', cmd.object_identity;\n      END;\n     ELSE\n        RAISE LOG 'rls_auto_enable: skip % (either system schema or not in enforced list: %.)', cmd.object_identity, cmd.schema_name;\n     END IF;\n  END LOOP;\nEND;\n$function$\n",
+      "proname": "rls_auto_enable"
+    },
+    {
+      "def": "CREATE OR REPLACE FUNCTION public.ttr_can_view_login_log()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n    SELECT EXISTS (\n        SELECT 1\n        FROM auth.users\n        WHERE id = auth.uid()\n          AND email = 'admin@example.test'\n    );\n$function$\n",
+      "proname": "ttr_can_view_login_log"
+    },
+    {
+      "def": "CREATE OR REPLACE FUNCTION public.ttr_is_admin()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select exists(select 1 from public.profiles where user_id=auth.uid() and role='admin') $function$\n",
+      "proname": "ttr_is_admin"
+    },
+    {
+      "def": "CREATE OR REPLACE FUNCTION public.ttr_is_member()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$ select exists(select 1 from public.profiles where user_id=auth.uid()) $function$\n",
+      "proname": "ttr_is_member"
+    },
+    {
+      "def": "CREATE OR REPLACE FUNCTION public.ttr_log_login()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nDECLARE\n    current_user_id uuid := auth.uid();\n    current_session_id uuid;\n    current_email text;\n    current_role text;\nBEGIN\n    IF current_user_id IS NULL THEN\n        RAISE EXCEPTION 'Authentication required';\n    END IF;\n\n    current_session_id :=\n        NULLIF(auth.jwt() ->> 'session_id', '')::uuid;\n\n    IF current_session_id IS NULL THEN\n        RAISE EXCEPTION 'Session ID unavailable';\n    END IF;\n\n    SELECT u.email, p.role\n    INTO current_email, current_role\n    FROM auth.users u\n    JOIN public.profiles p\n        ON p.user_id = u.id\n    WHERE u.id = current_user_id;\n\n    IF NOT FOUND THEN\n        RAISE EXCEPTION 'TTR account required';\n    END IF;\n\n    INSERT INTO public.login_log (\n        user_id,\n        session_id,\n        email,\n        role\n    )\n    VALUES (\n        current_user_id,\n        current_session_id,\n        current_email,\n        current_role\n    )\n    ON CONFLICT (session_id) DO NOTHING;\n\nEND;\n$function$\n",
+      "proname": "ttr_log_login"
+    },
+    {
+      "def": "CREATE OR REPLACE FUNCTION public.ttr_validate_review()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\ndeclare a text; b text; c text; s text; inc boolean;\nbegin\n if TG_OP='INSERT' then new.created_by:=auth.uid(); new.created_at:=now(); else new.created_by:=old.created_by; new.created_at:=old.created_at; end if;\n new.updated_at:=now(); new.updated_by:=auth.uid();\n select team_a,team_b into a,b from public.team_matches where id=new.match_id;\n select team_code into c from public.competition_entries where competition_id=new.competition_id and player_id=new.challenger_id;\n select team_code into s from public.competition_entries where competition_id=new.competition_id and player_id=new.subject_player_id;\n if a is null or b is null or c is null or s is null or c not in (a,b) or s not in (a,b) then raise exception 'Select confirmed match teams and players from those teams'; end if;\n if new.challenge_target='opponent' and c=s then raise exception 'Opponent must belong to opposing team'; end if;\n select inconclusive into inc from public.review_decisions where id=new.decision_id and challenge_type_id=new.challenge_type_id;\n if inc is distinct from (new.outcome='inconclusive') then raise exception 'Decision and outcome do not agree'; end if;\n return new;\nend $function$\n",
+      "proname": "ttr_validate_review"
+    }
+  ],
+  "sequences": [
+    {
+      "typ": "bigint",
+      "seqmax": "9223372036854775807",
+      "seqmin": 1,
+      "attname": "id",
+      "relname": "login_log_id_seq",
+      "seqcache": 1,
+      "seqcycle": false,
+      "seqstart": 1,
+      "table_name": "login_log",
+      "seqincrement": 1
+    },
+    {
+      "typ": "bigint",
+      "seqmax": "9223372036854775807",
+      "seqmin": 1,
+      "attname": "id",
+      "relname": "officials_id_seq",
+      "seqcache": 1,
+      "seqcycle": false,
+      "seqstart": 1,
+      "table_name": "officials",
+      "seqincrement": 1
+    },
+    {
+      "typ": "bigint",
+      "seqmax": "9223372036854775807",
+      "seqmin": 1,
+      "attname": "id",
+      "relname": "players_id_seq",
+      "seqcache": 1,
+      "seqcycle": false,
+      "seqstart": 1,
+      "table_name": "players",
+      "seqincrement": 1
+    },
+    {
+      "typ": "bigint",
+      "seqmax": "9223372036854775807",
+      "seqmin": 1,
+      "attname": "id",
+      "relname": "team_matches_id_seq",
+      "seqcache": 1,
+      "seqcycle": false,
+      "seqstart": 1,
+      "table_name": "team_matches",
+      "seqincrement": 1
+    },
+    {
+      "typ": "bigint",
+      "seqmax": "9223372036854775807",
+      "seqmin": 1,
+      "attname": "id",
+      "relname": "ttr_sheet_snapshots_id_seq",
+      "seqcache": 1,
+      "seqcycle": false,
+      "seqstart": 1,
+      "table_name": "ttr_sheet_snapshots",
+      "seqincrement": 1
+    }
+  ],
+  "indexes": [
+    {
+      "indexdef": "CREATE UNIQUE INDEX challenge_types_label_key ON public.challenge_types USING btree (label)",
+      "indexname": "challenge_types_label_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX challenge_types_pkey ON public.challenge_types USING btree (id)",
+      "indexname": "challenge_types_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX competition_entries_pkey ON public.competition_entries USING btree (competition_id, player_id)",
+      "indexname": "competition_entries_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX competitions_pkey ON public.competitions USING btree (id)",
+      "indexname": "competitions_pkey"
+    },
+    {
+      "indexdef": "CREATE INDEX login_log_date_idx ON public.login_log USING btree (logged_at DESC)",
+      "indexname": "login_log_date_idx"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX login_log_pkey ON public.login_log USING btree (id)",
+      "indexname": "login_log_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX login_log_session_id_key ON public.login_log USING btree (session_id)",
+      "indexname": "login_log_session_id_key"
+    },
+    {
+      "indexdef": "CREATE INDEX login_log_user_idx ON public.login_log USING btree (user_id)",
+      "indexname": "login_log_user_idx"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX officials_name_association_code_key ON public.officials USING btree (name, association_code)",
+      "indexname": "officials_name_association_code_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX officials_pkey ON public.officials USING btree (id)",
+      "indexname": "officials_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX players_name_sex_key ON public.players USING btree (name, sex)",
+      "indexname": "players_name_sex_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX players_pkey ON public.players USING btree (id)",
+      "indexname": "players_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (user_id)",
+      "indexname": "profiles_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX review_decisions_id_challenge_type_id_key ON public.review_decisions USING btree (id, challenge_type_id)",
+      "indexname": "review_decisions_id_challenge_type_id_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX review_decisions_pkey ON public.review_decisions USING btree (id)",
+      "indexname": "review_decisions_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX team_matches_competition_id_match_date_scheduled_time_table_key ON public.team_matches USING btree (competition_id, match_date, scheduled_time, table_number)",
+      "indexname": "team_matches_competition_id_match_date_scheduled_time_table_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX team_matches_id_competition_id_key ON public.team_matches USING btree (id, competition_id)",
+      "indexname": "team_matches_id_competition_id_key"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX team_matches_pkey ON public.team_matches USING btree (id)",
+      "indexname": "team_matches_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX teams_pkey ON public.teams USING btree (code)",
+      "indexname": "teams_pkey"
+    },
+    {
+      "indexdef": "CREATE INDEX ttr_reviews_creator_idx ON public.ttr_reviews USING btree (created_by)",
+      "indexname": "ttr_reviews_creator_idx"
+    },
+    {
+      "indexdef": "CREATE INDEX ttr_reviews_match_idx ON public.ttr_reviews USING btree (match_id)",
+      "indexname": "ttr_reviews_match_idx"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX ttr_reviews_pkey ON public.ttr_reviews USING btree (id)",
+      "indexname": "ttr_reviews_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX ttr_sheet_observations_pkey ON public.ttr_sheet_observations USING btree (snapshot_id, sheet, source_cell)",
+      "indexname": "ttr_sheet_observations_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX ttr_sheet_snapshots_pkey ON public.ttr_sheet_snapshots USING btree (id)",
+      "indexname": "ttr_sheet_snapshots_pkey"
+    },
+    {
+      "indexdef": "CREATE UNIQUE INDEX ttr_supplemental_reviews_pkey ON public.ttr_supplemental_reviews USING btree (snapshot_id, sheet, source_cell)",
+      "indexname": "ttr_supplemental_reviews_pkey"
+    }
+  ],
+  "policies": [
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "challenge_types",
+      "permissive": "PERMISSIVE",
+      "policyname": "challenge_types_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "challenge_types",
+      "permissive": "PERMISSIVE",
+      "policyname": "challenge_types_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "competition_entries",
+      "permissive": "PERMISSIVE",
+      "policyname": "competition_entries_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "competition_entries",
+      "permissive": "PERMISSIVE",
+      "policyname": "competition_entries_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "competitions",
+      "permissive": "PERMISSIVE",
+      "policyname": "competitions_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "competitions",
+      "permissive": "PERMISSIVE",
+      "policyname": "competitions_read",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_can_view_login_log()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "login_log",
+      "permissive": "PERMISSIVE",
+      "policyname": "login_log_owner_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "officials",
+      "permissive": "PERMISSIVE",
+      "policyname": "officials_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "officials",
+      "permissive": "PERMISSIVE",
+      "policyname": "officials_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "players",
+      "permissive": "PERMISSIVE",
+      "policyname": "players_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "players",
+      "permissive": "PERMISSIVE",
+      "policyname": "players_read",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "((user_id = auth.uid()) OR ttr_is_admin())",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "profiles",
+      "permissive": "PERMISSIVE",
+      "policyname": "profiles_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "review_decisions",
+      "permissive": "PERMISSIVE",
+      "policyname": "review_decisions_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "review_decisions",
+      "permissive": "PERMISSIVE",
+      "policyname": "review_decisions_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "team_matches",
+      "permissive": "PERMISSIVE",
+      "policyname": "team_matches_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "team_matches",
+      "permissive": "PERMISSIVE",
+      "policyname": "team_matches_read",
+      "with_check": null
+    },
+    {
+      "cmd": "ALL",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "teams",
+      "permissive": "PERMISSIVE",
+      "policyname": "teams_admin",
+      "with_check": "ttr_is_admin()"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "teams",
+      "permissive": "PERMISSIVE",
+      "policyname": "teams_read",
+      "with_check": null
+    },
+    {
+      "cmd": "DELETE",
+      "qual": "ttr_is_admin()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_reviews",
+      "permissive": "PERMISSIVE",
+      "policyname": "reviews_delete",
+      "with_check": null
+    },
+    {
+      "cmd": "INSERT",
+      "qual": null,
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_reviews",
+      "permissive": "PERMISSIVE",
+      "policyname": "reviews_insert",
+      "with_check": "(ttr_is_member() AND (created_by = auth.uid()))"
+    },
+    {
+      "cmd": "UPDATE",
+      "qual": "(ttr_is_member() AND ((created_by = auth.uid()) OR ttr_is_admin()))",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_reviews",
+      "permissive": "PERMISSIVE",
+      "policyname": "reviews_update",
+      "with_check": "(ttr_is_member() AND ((created_by = auth.uid()) OR ttr_is_admin()))"
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_reviews",
+      "permissive": "PERMISSIVE",
+      "policyname": "ttr_reviews_read",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_sheet_observations",
+      "permissive": "PERMISSIVE",
+      "policyname": "ttr_sheet_observation_read",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_sheet_snapshots",
+      "permissive": "PERMISSIVE",
+      "policyname": "ttr_sheet_snapshot_read",
+      "with_check": null
+    },
+    {
+      "cmd": "SELECT",
+      "qual": "ttr_is_member()",
+      "roles": [
+        "authenticated"
+      ],
+      "tablename": "ttr_supplemental_reviews",
+      "permissive": "PERMISSIVE",
+      "policyname": "ttr_supplemental_reviews_read",
+      "with_check": null
+    }
+  ],
+  "triggers": [
+    {
+      "def": "CREATE TRIGGER ttr_validate BEFORE INSERT OR UPDATE ON public.ttr_reviews FOR EACH ROW EXECUTE FUNCTION ttr_validate_review()",
+      "tgname": "ttr_validate",
+      "relname": "ttr_reviews",
+      "tgenabled": "O"
+    }
+  ],
+  "event_triggers": [
+    {
+      "evtname": "ensure_rls",
+      "evttags": [
+        "CREATE TABLE",
+        "CREATE TABLE AS",
+        "SELECT INTO"
+      ],
+      "proname": "rls_auto_enable",
+      "evtevent": "ddl_command_end",
+      "evtenabled": "O"
+    }
+  ],
+  "relations": [
+    {
+      "owner": "postgres",
+      "relkind": "S",
+      "relname": "login_log_id_seq",
+      "reloptions": null,
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "S",
+      "relname": "officials_id_seq",
+      "reloptions": null,
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "S",
+      "relname": "players_id_seq",
+      "reloptions": null,
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "S",
+      "relname": "team_matches_id_seq",
+      "reloptions": null,
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "S",
+      "relname": "ttr_sheet_snapshots_id_seq",
+      "reloptions": null,
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "reloptions": null,
+      "relrowsecurity": true,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "reloptions": [
+        "security_invoker=true"
+      ],
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "reloptions": [
+        "security_invoker=true"
+      ],
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    },
+    {
+      "owner": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "reloptions": [
+        "security_invoker=true"
+      ],
+      "relrowsecurity": false,
+      "relforcerowsecurity": false
+    }
+  ],
+  "relation_acl": [
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "challenge_types",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competition_entries",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "competitions",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "login_log",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "login_log_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "login_log_id_seq",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "login_log_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "officials",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "officials_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "officials_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "officials_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "officials_id_seq",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "officials_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "players",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "players_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "players_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "players_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "players_id_seq",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "players_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "profiles",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "review_decisions",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "team_matches",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "team_matches_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "team_matches_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "team_matches_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "team_matches_id_seq",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "team_matches_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "teams",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_angle_observations",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_analytics_observations",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_observations",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_sheet_snapshots",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "ttr_sheet_snapshots_id_seq",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "ttr_sheet_snapshots_id_seq",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "S",
+      "relname": "ttr_sheet_snapshots_id_seq",
+      "is_grantable": false,
+      "privilege_type": "USAGE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "v",
+      "relname": "ttr_supplemental_angles_available",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "DELETE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "INSERT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "SELECT"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "UPDATE"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "MAINTAIN"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "REFERENCES"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRIGGER"
+    },
+    {
+      "grantee": "service_role",
+      "grantor": "postgres",
+      "relkind": "r",
+      "relname": "ttr_supplemental_reviews",
+      "is_grantable": false,
+      "privilege_type": "TRUNCATE"
+    }
+  ],
+  "function_acl": [
+    {
+      "grantee": "PUBLIC",
+      "grantor": "postgres",
+      "proname": "rls_auto_enable",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "proname": "rls_auto_enable",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "proname": "ttr_can_view_login_log",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "proname": "ttr_can_view_login_log",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "proname": "ttr_is_admin",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "proname": "ttr_is_admin",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "proname": "ttr_is_member",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "proname": "ttr_is_member",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "authenticated",
+      "grantor": "postgres",
+      "proname": "ttr_log_login",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "proname": "ttr_log_login",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "PUBLIC",
+      "grantor": "postgres",
+      "proname": "ttr_validate_review",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    },
+    {
+      "grantee": "postgres",
+      "grantor": "postgres",
+      "proname": "ttr_validate_review",
+      "is_grantable": false,
+      "privilege_type": "EXECUTE"
+    }
+  ],
+  "publication": [
+    {
+      "tablename": "ttr_reviews"
+    }
+  ]
+}
