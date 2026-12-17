@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      SUPABASE_WORKDIR: ${{ runner.temp }}/ttr-isolated-supabase
       SUPABASE_ACCESS_TOKEN: ''
       SUPABASE_DB_PASSWORD: ''
     steps:
@@ -22,6 +21,7 @@ jobs:
           persist-credentials: false
       - name: Inspect runner resources
         run: |
+          echo "SUPABASE_WORKDIR=$RUNNER_TEMP/ttr-isolated-supabase" >> "$GITHUB_ENV"
           docker version
           df -h /
           free -h
