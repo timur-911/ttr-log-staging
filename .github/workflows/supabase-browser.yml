@@ -88,8 +88,8 @@ jobs:
       - name: Checkout pinned real clients
         uses: actions/checkout@v4
         with:
-          repository: timur-911/ttr-log
-          ref: e283b3b2dbad56426e5ea9988385ed487c86c966
+          repository: timur-911/ttr-log-staging
+          ref: 91b403c985e6e824dbf56f13d04a501cbdae64d3
           path: browser-rc
           persist-credentials: false
       - name: Checkout pinned legacy client

@@ -27,8 +27,8 @@ const libs=resolveBrowserDependencies();
 let browser,origin,passed=0,slot1,slot2;
 const server=http.createServer((req,res)=>{try{
  const u=new URL(req.url,'http://localhost'),parts=u.pathname.split('/').filter(Boolean),variant=parts.shift(),file=parts.join('/')||'index.html';
- if(!dirs[variant]||! /^[a-zA-Z0-9_.-]+\.(js|html|css)$/.test(file))throw Error('invalid path');
- let body=fs.readFileSync(path.join(dirs[variant],file),'utf8');
+ if(!dirs[variant]||! /^(?:vendor\/)?[a-zA-Z0-9_.-]+\.(js|html|css)$/.test(file))throw Error('invalid path');
+ let body=fs.readFileSync(path.join(dirs[variant],file),file.startsWith('vendor/')?undefined:'utf8');
  if(file==='app.js'){
   let n=0;body=body.replace(/supabase\.createClient\(\s*(['"])[^'"]+\1\s*,\s*(['"])[^'"]+\2\s*\)/g,()=>{n++;return 'supabase.createClient('+JSON.stringify(cfg.API_URL)+','+JSON.stringify(key)+')';});assert.equal(n,1);
  }
@@ -63,7 +63,7 @@ const fill=async(p,n)=>{const d=p.locator('details').filter({has:p.locator('#not
 async function create(p,n,expect=true){
  await p.locator('#day').selectOption('2026-12-01');await p.locator('#table').selectOption('1');await p.locator('#match').selectOption(String(slot1));
  await p.locator('#types button[data-id="1"]').click();await p.locator('#challenger').selectOption('1');await p.locator('#caller').selectOption('U');await p.locator('#decision').selectOption('12');await p.locator('#outcome').selectOption('unsuccessful');await fill(p,n);
- await p.locator('#saveReview').click();await waitText(p,'#status',expect?/Review saved/:/Not confirmed|row.level security|permission|denied|failed/i);
+ if(expect){await p.waitForFunction(()=>!document.querySelector('#saveReview').disabled);await p.locator('#status').evaluate(el=>{el.textContent='';});}await p.locator('#saveReview').click();await waitText(p,'#status',expect?/Review saved/:/Not confirmed|row.level security|permission|denied|failed/i);if(expect)await p.waitForFunction(()=>!document.querySelector('#saveReview').disabled);
 }
 async function pdf(){
  const texts=[[200,130,'TABLE 1'],[360,130,'TABLE 2'],[40,225,'14:00'],[98,225,'Not before'],[155,195,'G1 AAA / BBB'],[155,225,'Synthetic Official U AAA'],[155,248,'Synthetic Official C CCC'],[315,195,'G1 AAA / BBB'],[315,225,'Synthetic Official U AAA'],[315,248,'Synthetic Official C CCC'],[50,550,'1 DECEMBER 2026']];
