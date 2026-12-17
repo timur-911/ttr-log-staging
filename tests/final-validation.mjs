@@ -22,7 +22,7 @@ export async function finalValidation(h){
  await check('SEC-05',async()=>{const note='<b data-rbac11f-marker="yes">RBAC11F literal</b>';const p=await context();try{await login(p,'mo','index.html');await ready(p,'entry');await create(p,note);const r=byNote(note);assert.ok(r);await open(p,'index.html?edit='+r.id);await ready(p,'entry');await p.waitForFunction(n=>document.querySelector('#notes')?.value===n,note);assert.equal(await p.locator('[data-rbac11f-marker]').count(),0);return 'literal Notes round-trip; no injected HTML element';}finally{await p.context().close();}});
  await check('SEC-06',async()=>{for(const note of notes){const r=await api.mo.from('ttr_reviews').insert({...payload,notes:note});assert.ok(!r.error,r.error?.code);}const p=await context();try{await login(p,'observer','export.html');await ready(p,'export');for(const ext of ['csv','xlsx']){const [d]=await Promise.all([p.waitForEvent('download'),p.locator('#'+ext).click()]);const bytes=fs.readFileSync(await d.path());if(ext==='csv'){for(const n of notes)assert.ok(bytes.toString().includes('"\''+n.replaceAll('"','""')+'"'),'CSV formula neutralization');}else{const sh=XLSX.read(bytes,{type:'buffer',cellFormula:true}).Sheets['Raw TTR Data'];const cells=Object.entries(sh).filter(([k])=>!k.startsWith('!')).map(([,v])=>v);for(const n of notes)assert.ok(cells.some(c=>c.v===n&&c.t==='s'&&!c.f),'XLSX text cell missing');}}}finally{await p.context().close();}});
  const N=30;
- async function measure(id,limit,fn){await check(id,async()=>{const values=[];for(let i=0;i<N;i++){const t=performance.now();await fn(i);values.push(performance.now()-t);}values.sort((a,b)=>a-b);const q=p=>values[Math.ceil(p*N)-1];const detail={n:N,p50:Math.round(q(.5)),p95:Math.round(q(.95)),max:Math.round(values.at(-1)),limit,rows:count()};console.log('METRIC '+id+' '+JSON.stringify(detail));assert.ok(q(.95)<=limit,id+' p95 exceeds '+limit);return detail;});}
+ async function measure(id,limit,fn,pauseMs=0){await check(id,async()=>{const values=[];for(let i=0;i<N;i++){if(i&&pauseMs)await new Promise(r=>setTimeout(r,pauseMs));const t=performance.now();await fn(i);values.push(performance.now()-t);}values.sort((a,b)=>a-b);const q=p=>values[Math.ceil(p*N)-1];const detail={n:N,p50:Math.round(q(.5)),p95:Math.round(q(.95)),max:Math.round(values.at(-1)),limit,rows:count()};console.log('METRIC '+id+' '+JSON.stringify(detail));assert.ok(q(.95)<=limit,id+' p95 exceeds '+limit);return detail;});}
  await measure('P01',5000,async()=>{const p=await context();try{await login(p,'observer');await ready(p,'journal');await waitText(p,'#journalCount',new RegExp('^'+count()+' records'));}finally{await p.context().close();}});
  const p=await context();try{await login(p,'observer');await ready(p,'journal');
  await measure('P02',3000,async()=>{await nav(p,'export');await nav(p,'journal');await waitText(p,'#journalCount',new RegExp('^'+count()+' records'));});
@@ -30,7 +30,29 @@ export async function finalValidation(h){
  const writer=await context();try{await login(writer,'mo','index.html');await ready(writer,'entry');await measure('P04',1500,async()=>{const note='perf-save-'+randomUUID();await create(writer,note);assert.ok(byNote(note));});}finally{await writer.context().close();}
  await open(p,'journal.html');await ready(p,'journal');await waitText(p,'#journalCount',new RegExp('^'+count()+' records'));
  await measure('P05',3000,async()=>{const expected=count()+1;const r=await api.mo.from('ttr_reviews').insert({...payload,notes:'perf-live-'+randomUUID()});assert.ok(!r.error,r.error?.code);await waitText(p,'#journalCount',new RegExp('^'+expected+' records'));});
- await nav(p,'export');await p.waitForFunction(()=>window.TTRPerf?.summary()?.workspaceReadyMs!=null);await measure('P06',5000,async()=>{await p.waitForFunction(()=>!document.querySelector('#xlsx').disabled);const [d]=await Promise.all([p.waitForEvent('download',{timeout:15000}),p.locator('#xlsx').click()]).catch(async e=>{throw Error(e.message+'; UI status: '+await p.locator('#status').textContent());});assert.ok(fs.statSync(await d.path()).size>0);await p.locator('#xlsx').waitFor({state:'visible'});await p.waitForFunction(()=>!document.querySelector('#xlsx').disabled);});
+ await nav(p,'export');await p.waitForFunction(()=>window.TTRPerf?.summary()?.workspaceReadyMs!=null);
+ // Pace repeated user actions outside the timed operation; retain all real downloads.
+ await measure('P06',5000,async i=>{
+  try{
+   await p.waitForFunction(()=>!document.querySelector('#xlsx').disabled);
+   const expected=count();
+   const [d]=await Promise.all([p.waitForEvent('download',{timeout:15000}),p.locator('#xlsx').click()]);
+   assert.equal(await d.failure(),null,'download failed');
+   assert.match(d.suggestedFilename(),/\.xlsx$/i);
+   const bytes=fs.readFileSync(await d.path());assert.ok(bytes.length>0,'empty workbook');
+   const workbook=XLSX.read(bytes,{type:'buffer'});
+   assert.deepEqual(workbook.SheetNames,['Raw TTR Data','Table 1','Table 2','Combined','Service Angle','Service Hidden']);
+   assert.equal(XLSX.utils.sheet_to_json(workbook.Sheets['Raw TTR Data']).length,expected,'export row count');
+   await p.waitForFunction(()=>!document.querySelector('#xlsx').disabled);
+   assert.match(await p.locator('#status').textContent(),/Export prepared/);
+   console.log('P06 DOWNLOAD PASS '+JSON.stringify({iteration:i+1,rows:expected,bytes:bytes.length}));
+   await d.delete();
+  }catch(e){
+   const status=await p.locator('#status').textContent().catch(()=>'<unavailable>');
+   console.log('P06 DIAGNOSTIC '+JSON.stringify({iteration:i+1,status,error:String(e.message)}));
+   throw Error('P06 iteration '+(i+1)+': '+String(e.message).split('\n')[0]+'; UI status: '+status);
+  }
+ },250);
  await nav(p,'journal');await measure('P07',300,async i=>{await p.locator('#search').fill(i%2?'RBAC11F':'');await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));});
  }finally{await p.context().close();}
  console.log('FINAL VALIDATION SUMMARY '+JSON.stringify(results));
