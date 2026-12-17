@@ -5,8 +5,8 @@
 - Production repo timur-911/ttr-log, main baseline `1c236e8e6e04da3d9605e20a0fb8a618a35b662e` (v0.8.1). Staging repo timur-911/ttr-log-staging, RC12 `91b403c985e6e824dbf56f13d04a501cbdae64d3`. Test commit `e4da9f194f53e8de872bc27d88de0445c6b82167`. Acceptance `99d12a7a4b4137d79ac292fc580567e2dd98cc3b`.
 - CI: https://github.com/timur-911/ttr-log-staging/actions/runs/50097794076 ; regression https://github.com/timur-911/ttr-log-staging/actions/runs/50097794273. 5/5 preflight, 117 API cases, 12/12 E, 4/4 SEC, 7/7 performance, 210 measurements, 30/30 XLSX, cleanup PASS.
 - Reviewed SQL from test commit above: preflight blob d924203d7d875f49eca5e8b843f7e91e3cc9955e; forward b4fa8a820eeb9f6a6336580a696ab98b991a852d; validate 61cfee8f3c096e84a29b060f04ff7e6c77253e47; rollback 739dd7d9f1588bb1a63c487470997952b744d2e7. Verify blobs locally before use. Do not use older db/rbac-06 SQL.
-- Production Supabase project nsxtbsmcmwmjyelhfyum, Free plan; 4 Auth users, 0 storage buckets/objects at read-only check. No verified accessible backup or restore. Free plan requires independent logical backup; no PITR. Baseline preflight previously obtained: 1 admin, 3 observers, 0 match officials, 60 native, 130 combined, 97 angle. Compare actual fresh baseline; do not blindly reuse hashes from earlier check.
-- GitHub metadata: public repo, default branch main, admin permission. Pages source, custom domain, TLS and last deployed commit NOT verified through connector. The specific .github/workflows/rbac-postgresql.yml path returned 404 at Production baseline. No workflow runs returned for baseline push; this does not establish absence of other workflows. Compare reports 28 commits ahead, 0 behind, 46 changed files including SQL/tests. Do not merge RC history or overwrite whole repository.
+- Production Supabase project nsxtbsmcmwmjyelhfyum, Free plan; 4 Auth users, 0 storage buckets/objects at read-only check. Operator created logical backup (roles/schema/data), SHA-256 3/3 OK, initial and final manifests matched. Local Supabase PostgreSQL 17.12 restore v2 matched original public schema/data/profile manifest exactly after default ACL preparation; Auth identity/config and off-device encrypted copy still pending verification. Free plan requires independent logical backup; no PITR. Baseline preflight previously obtained: 1 admin, 3 observers, 0 match officials, 60 native, 130 combined, 97 angle. Compare actual fresh baseline; do not blindly reuse hashes from earlier check.
+- GitHub metadata: public repo, default branch main, admin permission. Operator CLI evidence: Pages legacy main/root, built, no custom domain, HTTPS enforced, https://timur-911.github.io/ttr-log/. Two active workflows: TTR PostgreSQL RBAC Tests (455503210) and pages-build-deployment (434502385). Actual last deployed SHA, tracked workflow file and workflow safety still require local verification; connector returned 404 for RBAC workflow at pinned baseline, so do not assume it is tracked there. Compare reports 28 commits ahead, 0 behind, 46 changed files including SQL/tests. Do not merge RC history or overwrite whole repository.
 
 ## A. Read-only configuration and local preparation (allowed now)
 Run in a fresh Bash shell on operator machine. Use SSH or authenticated gh. Do not paste database passwords, tokens, dumps or personal data into chat/GitHub. Keep private evidence outside cloud-sync and public repositories. Stop on every nonzero exit. Review output, do not blindly run subsequent sections.
@@ -79,7 +79,16 @@ These are three logical dumps, not a guaranteed single snapshot. Re-run under au
 case "$RESTORE_DB_URL" in *nsxtbsmcmwmjyelhfyum*|*seikkiiqmbpwgeyuoxge*) echo "Forbidden target"; exit 1;; esac
 test "$RESTORE_DB_URL" != "$PRODUCTION_DB_URL"
 # Operator must verify isolated target hostname/port and identity independently.
-psql -X "$RESTORE_DB_URL" --single-transaction --set ON_ERROR_STOP=1 --file roles.sql --file schema.sql --command "SET session_replication_role = replica" --file data.sql
+# Tested local sandbox only; verify clean auth.users=0 and public.profiles absent.
+test "$RESTORE_DB_URL" = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+cat > "$WORK/sql/restore-preparation.sql" <<'SQL'
+\set ON_ERROR_STOP on
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON TABLES FROM postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE ALL ON SEQUENCES FROM postgres, anon, authenticated, service_role;
+SQL
+shasum -a 256 -c SHA256SUMS
+psql -X "$RESTORE_DB_URL" --single-transaction --set ON_ERROR_STOP=1 --file roles.sql --file "$WORK/sql/restore-preparation.sql" --file schema.sql --command "SET session_replication_role = replica" --file data.sql
 psql -X "$RESTORE_DB_URL" -f "$WORK/sql/preflight.sql" > restore-manifest.txt
 cmp preflight-before.txt restore-manifest.txt
 ```
@@ -127,6 +136,9 @@ git push origin HEAD:refs/heads/main
 Confirm original roles/schema/data and client tree; verify Pages and legacy smoke. If post-release writes occurred, hashes differ, or rollback rejects: stop; never force rollback or overwrite new data. Escalate to reviewed data-preserving recovery; full restore is last resort with separate authorization and explicit data-loss assessment. Keep backup private.
 
 ## Final Go/No-Go
-PASS: technical acceptance, RC frozen, initial read-only DB preflight and structural conditions, known baseline. PENDING: Pages configuration, actual workflow inventory, local deployment commit, backup, restore rehearsal on real copy, write freeze, final preflight and explicit GO. Overall NO-GO. No Production changes authorized or performed.
+PASS: technical acceptance, RC frozen, initial read-only DB preflight and structural conditions, known baseline. PASS additionally: Pages source/config, workflow inventory (API), logical backup integrity, tested restore preparation and public manifest equivalence, real-copy forward/validate/rollback/repeated forward/validate. PENDING: actual deployed SHA and tracked workflow safety, local deployment commit, Auth/sequence/config verification, encrypted backup copy and final fresh backup, write freeze, final preflight and explicit GO. Overall NO-GO. No Production changes authorized or performed.
 
 References: https://supabase.com/docs/guides/platform/backups ; https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore ; https://docs.github.com/en/rest/pages/pages .
+
+## Operator rehearsal acceptance — 2026-12-17
+Evidence: operator-provided terminal output, not direct access to Mac. RESTORE-01: initial restore had wider default grants; function definitions/owners and view definitions/RLS/options matched, but function and relation ACL differed. Clean restore v2 with preparation above gave empty preflight diff. Original backup files unchanged. All four reviewed SQL blob hashes matched. Forward exit 0, validate exit 0, rollback exit 0, independent baseline diff exit 0, repeated forward exit 0 and repeat validation diff exit 0. Roles 1 admin/3 observer -> 1 admin/3 match_official -> baseline -> migrated; 60 native/130 combined/97 angle unchanged; public data manifest unchanged, schema/profile manifests restored exactly and forward reproduced. Local sandbox currently migrated. No production DDL/DML or Git writes. This proves the reviewed manifest scope, not full platform recovery; verify Auth and sequences/config separately. Keep backup and sandbox private; do not expose local restored Auth or allow outbound mail/hooks. No GO yet.
