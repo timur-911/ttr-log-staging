@@ -8,6 +8,7 @@ name: TTR Real Browser Integration
       - 'tests/supabase-fixture.mjs'
       - 'tests/supabase-rbac-api.mjs'
       - 'tests/supabase-browser.mjs'
+      - 'tests/browser-dependencies.mjs'
   workflow_dispatch: {}
 permissions:
   contents: read
@@ -28,6 +29,15 @@ jobs:
           docker version
           df -h /
           free -h
+      - name: Install browser dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/ttr-fixture"
+          npm install --prefix "$RUNNER_TEMP/ttr-fixture" --no-save --package-lock=false @supabase/supabase-js@2.89.0 playwright@1.56.1 d3@7.9.0 xlsx@0.18.5 pdfjs-dist@3.11.174
+          "$RUNNER_TEMP/ttr-fixture/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser Dependency Preflight
+        run: |
+          cp "$GITHUB_WORKSPACE/tests/browser-dependencies.mjs" "$RUNNER_TEMP/ttr-fixture/"
+          node "$RUNNER_TEMP/ttr-fixture/browser-dependencies.mjs" --preflight
       - uses: supabase/setup-cli@v1
         with:
           version: 2.79.0
@@ -61,7 +71,6 @@ jobs:
       - name: Provision synthetic Auth users and validate fixtures
         run: |
           mkdir -p "$RUNNER_TEMP/ttr-fixture"
-          npm install --prefix "$RUNNER_TEMP/ttr-fixture" --no-save --package-lock=false @supabase/supabase-js@2.89.0
           cp "$GITHUB_WORKSPACE/tests/supabase-fixture.mjs" "$RUNNER_TEMP/ttr-fixture/"
           node "$RUNNER_TEMP/ttr-fixture/supabase-fixture.mjs" "$RUNNER_TEMP/local-status.json" "$GITHUB_WORKSPACE/db/rbac-11/synthetic-seed.sql"
       - name: Rehearse reviewed migration forward rollback forward
@@ -89,10 +98,6 @@ jobs:
           ref: 1c236e8e6e04da3d9605e20a0fb8a618a35b662e
           path: browser-legacy
           persist-credentials: false
-      - name: Install browser dependencies
-        run: |
-          npm install --prefix "$RUNNER_TEMP/ttr-fixture" --no-save --package-lock=false @supabase/supabase-js@2.89.0 playwright@1.56.1 d3@7.9.0 xlsx@0.18.5 pdfjs-dist@3.11.174
-          "$RUNNER_TEMP/ttr-fixture/node_modules/.bin/playwright" install --with-deps chromium
       - name: Real browser integration E01-E12
         run: |
           cp "$GITHUB_WORKSPACE/tests/supabase-browser.mjs" "$RUNNER_TEMP/ttr-fixture/"

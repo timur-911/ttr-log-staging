@@ -1,3 +1,4 @@
+import {resolveBrowserDependencies} from './browser-dependencies.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,14 +22,7 @@ const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionIn
 const root=createClient(cfg.API_URL,service,options);
 const accounts={},contexts=[],blocked=[],errors=[];
 const dirs={rc:path.resolve(process.argv[3]),legacy:path.resolve(process.argv[4])};
-const libs=new Map([
- ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',path.join(path.dirname(require.resolve('@supabase/supabase-js')),'../umd/supabase.js')],
- ['https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js',path.join(path.dirname(require.resolve('d3')),'../dist/d3.min.js')],
- ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',path.join(path.dirname(require.resolve('xlsx')),'dist/xlsx.full.min.js')],
- ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',require.resolve('pdfjs-dist/build/pdf.min.js')],
- ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',require.resolve('pdfjs-dist/build/pdf.worker.min.js')]
-]);
-for(const file of libs.values())assert.ok(fs.existsSync(file),'local dependency missing '+path.basename(file));
+const libs=resolveBrowserDependencies();
 let browser,origin,passed=0,slot1,slot2;
 const server=http.createServer((req,res)=>{try{
  const u=new URL(req.url,'http://localhost'),parts=u.pathname.split('/').filter(Boolean),variant=parts.shift(),file=parts.join('/')||'index.html';
