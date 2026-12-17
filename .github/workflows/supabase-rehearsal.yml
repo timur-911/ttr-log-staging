@@ -65,15 +65,7 @@ jobs:
       - name: Rehearse reviewed migration forward rollback forward
         run: |
           test "$(jq -r .DB_URL "$RUNNER_TEMP/local-status.json")" = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-          DB_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_ttr-isolated-supabase
-        if: always()
-        run: |
-          if test -d "$SUPABASE_WORKDIR/supabase"; then
-            cd "$SUPABASE_WORKDIR"
-            supabase stop --no-backup > /dev/null 2>&1
-          fi
-          rm -f "$RUNNER_TEMP/local-status.json" "$RUNNER_TEMP/supabase-start.log"
-)"
+          DB_CONTAINER="$(docker ps --format '{{.Names}}' | grep '^supabase_db_ttr-isolated-supabase$')"
           test "$DB_CONTAINER" = 'supabase_db_ttr-isolated-supabase'
           docker cp "$GITHUB_WORKSPACE/db/rbac-11" "$DB_CONTAINER:/tmp/ttr-rbac-11"
           docker exec "$DB_CONTAINER" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/ttr-rbac-11/reviewed/full-rehearsal.sql
