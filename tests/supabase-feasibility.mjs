@@ -44,12 +44,29 @@ try{
  const spoof=await y.c.from('rbac_smoke').insert({id:2,owner_id:x.id,value:'forbidden'});assert.equal(spoof.error?.code,'42501');
  const unauth=await createClient(url,anon,options).from('rbac_smoke').select();assert.ok(unauth.error||unauth.data?.length===0);
  console.log('PASS F03 PostgREST and JWT-based RLS (own/foreign/anon, unchanged denied data)');
- let eventResolve;const received=new Promise(r=>eventResolve=r);
- const ch=x.c.channel('rbac-smoke').on('postgres_changes',{event:'UPDATE',schema:'public',table:'rbac_smoke',filter:'id=eq.1'},p=>eventResolve(p.new));
- await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Realtime subscription timeout')),20000);ch.subscribe(s=>{if(s==='SUBSCRIBED'){clearTimeout(timer);resolve();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){clearTimeout(timer);reject(Error('Realtime subscription '+s));}});});
- const update=await x.c.from('rbac_smoke').update({value:'realtime-ok'}).eq('id',1).select();assert.ok(!update.error);assert.equal(update.data.length,1);
- let timer;try{const event=await Promise.race([received,new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('Realtime delivery timeout')),20000))]);assert.equal(event.value,'realtime-ok');}finally{clearTimeout(timer);}
- console.log('PASS F04 Realtime actual postgres_changes delivery');
- await x.c.removeChannel(ch);
+ // A channel join is not proof that logical replication is already consuming changes.
+ assert.equal(sql("select count(*) from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='rbac_smoke'"),'1');
+ const session=await x.c.auth.getSession();assert.ok(session.data.session?.access_token);
+ await x.c.realtime.setAuth(session.data.session.access_token);
+ const seen=new Set();
+ const ch=x.c.channel('rbac-smoke').on('postgres_changes',{event:'UPDATE',schema:'public',table:'rbac_smoke',filter:'id=eq.1'},p=>{if(p.new.id===1&&p.new.owner_id===x.id)seen.add(p.new.value);});
+ await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Realtime subscription timeout')),20000);ch.subscribe(s=>{console.log('Realtime channel status: '+s);if(s==='SUBSCRIBED'){clearTimeout(timer);resolve();}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){clearTimeout(timer);reject(Error('Realtime subscription '+s));}});});
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ async function write(value){const u=await x.c.from('rbac_smoke').update({value}).eq('id',1).select();assert.ok(!u.error,'REST update');assert.equal(u.data.length,1);assert.equal(u.data[0].value,value);}
+ async function observed(value,ms){const until=Date.now()+ms;while(Date.now()<until){if(seen.has(value))return true;await sleep(100);}return seen.has(value);}
+ try{
+  let warmed=false;
+  for(let i=1;i<=10;i++){const value='warmup-'+i;await write(value);if(await observed(value,3000)){console.log('Realtime replication ready after '+i+' probe(s)');warmed=true;break;}console.log('Realtime warmup missed probe '+i);}
+  assert.ok(warmed,'Realtime replication did not deliver any warmup probe');
+  // Independent, single write after readiness: no retries on the actual acceptance event.
+  await write('realtime-ok');assert.ok(await observed('realtime-ok',20000),'Realtime delivery timeout after warmup');
+  console.log('PASS F04 Realtime actual postgres_changes delivery');
+ }catch(e){
+  console.log('Realtime diagnostics (no credentials): '+sql("select coalesce(json_agg(json_build_object('slot',slot_name,'plugin',plugin,'active',active,'lag_bytes',pg_wal_lsn_diff(pg_current_wal_lsn(),confirmed_flush_lsn))), '[]'::json) from pg_replication_slots"));
+  console.log('WAL level: '+sql("show wal_level"));
+  // Only count messages by severity: raw container logs may include authentication material.
+  const rt=names.find(n=>n.startsWith('supabase_realtime_'));if(rt){try{const log=execFileSync('docker',['logs','--tail','200',rt],{encoding:'utf8',stdio:['ignore','pipe','pipe']});console.log('Realtime diagnostic log counts: error='+((log.match(/\\berror\\b/gi)||[]).length)+' warning='+((log.match(/\\bwarn(?:ing)?\\b/gi)||[]).length));}catch{console.log('Realtime diagnostic log unavailable');}}
+  throw e;
+ }finally{await x.c.removeChannel(ch);}
  console.log('SUPABASE FEASIBILITY 4 PASS / 0 FAIL');
 }finally{await x.c.removeAllChannels();await y.c.removeAllChannels();await x.c.auth.signOut();await y.c.auth.signOut();}
