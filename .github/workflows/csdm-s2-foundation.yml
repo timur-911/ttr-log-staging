@@ -1,0 +1,88 @@
+name: TTR CSDM S2 Foundation
+'on':
+  push:
+    branches: [design/csdm-v1]
+    paths:
+      - '.github/workflows/csdm-s2-foundation.yml'
+      - 'db/csdm/s2/**'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  isolated-foundation:
+    if: github.ref == 'refs/heads/design/csdm-v1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SUPABASE_ACCESS_TOKEN: ''
+      SUPABASE_DB_PASSWORD: ''
+      S2_SYNTHETIC_CI: 'yes'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.79.0
+      - name: Initialize isolated PostgreSQL 17 stack
+        run: |
+          set -euo pipefail
+          export SUPABASE_WORKDIR="$RUNNER_TEMP/ttr-isolated-supabase"
+          echo "SUPABASE_WORKDIR=$SUPABASE_WORKDIR" >> "$GITHUB_ENV"
+          mkdir -p "$SUPABASE_WORKDIR"
+          cd "$SUPABASE_WORKDIR"
+          supabase --version
+          supabase init
+          sed -i -E 's/^major_version = [0-9]+/major_version = 17/' supabase/config.toml
+          grep '^major_version = 17$' supabase/config.toml
+          test ! -e supabase/.temp/project-ref
+          supabase start > "$RUNNER_TEMP/supabase-start.log" 2>&1 || { docker ps -a --format '{{.Names}} {{.Status}}'; exit 1; }
+          supabase status -o json > "$RUNNER_TEMP/local-status.json"
+          test "$(jq -r .DB_URL "$RUNNER_TEMP/local-status.json")" = 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+          test "$(docker ps --format '{{.Names}}' | grep '^supabase_db_ttr-isolated-supabase$')" = 'supabase_db_ttr-isolated-supabase'
+      - name: Restore sanitized baseline and real RC12 reviewed SQL
+        run: |
+          set -euo pipefail
+          db=supabase_db_ttr-isolated-supabase
+          docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < db/rbac-11/baseline.sql
+          docker exec -i "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < db/rbac-11/verify-baseline.sql
+          mkdir -p "$RUNNER_TEMP/ttr-fixture"
+          npm install --prefix "$RUNNER_TEMP/ttr-fixture" --no-save --package-lock=false @supabase/supabase-js@2.89.0
+          cp tests/supabase-fixture.mjs "$RUNNER_TEMP/ttr-fixture/"
+          node "$RUNNER_TEMP/ttr-fixture/supabase-fixture.mjs" "$RUNNER_TEMP/local-status.json" "$GITHUB_WORKSPACE/db/rbac-11/synthetic-seed.sql"
+          docker cp db/rbac-11 "$db:/tmp/ttr-rbac-11"
+          docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/ttr-rbac-11/reviewed/full-rehearsal.sql
+          docker exec "$db" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -c "UPDATE public.team_matches SET time_qualifier='NB' WHERE id=1; UPDATE public.team_matches SET time_qualifier='FB' WHERE id=2"
+      - name: Generate timestamped migration files with pinned CLI
+        run: |
+          set -euo pipefail
+          cd "$SUPABASE_WORKDIR"
+          supabase migration new --help
+          supabase migration new csdm_foundation
+          sleep 1
+          supabase migration new csdm_shadow_backfill
+          cp "$GITHUB_WORKSPACE/db/csdm/s2/foundation.sql" "$(find supabase/migrations -name '*_csdm_foundation.sql')"
+          cp "$GITHUB_WORKSPACE/db/csdm/s2/backfill.sql" "$(find supabase/migrations -name '*_csdm_shadow_backfill.sql')"
+          sha256sum supabase/migrations/*_csdm_*.sql
+      - name: Run isolated executable migration and integrity checks
+        run: |
+          set -euo pipefail
+          bash db/csdm/s2/run-isolated.sh supabase_db_ttr-isolated-supabase
+      - name: Verify prior real RBAC API matrix still works on shadow
+        run: |
+          cp tests/supabase-rbac-api.mjs "$RUNNER_TEMP/ttr-fixture/"
+          node "$RUNNER_TEMP/ttr-fixture/supabase-rbac-api.mjs" "$RUNNER_TEMP/local-status.json"
+      - name: Upload generated isolated migration artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: csdm-s2-isolated-migrations
+          path: ${{ env.SUPABASE_WORKDIR }}/supabase/migrations/*_csdm_*.sql
+      - name: Stop disposable stack
+        if: always()
+        run: |
+          if test -n "${SUPABASE_WORKDIR:-}" && test -d "$SUPABASE_WORKDIR/supabase"; then
+            cd "$SUPABASE_WORKDIR"
+            supabase stop --no-backup > /dev/null 2>&1
+          fi
+          rm -f "$RUNNER_TEMP/local-status.json" "$RUNNER_TEMP/supabase-start.log"
