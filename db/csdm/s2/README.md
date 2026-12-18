@@ -1,0 +1,33 @@
+# S2 — Database Foundation (isolated candidate)
+
+2026-12-18 | Parent: [S1 design](../../../docs/architecture/s1/database-schema-migration-plan-v1.0.md).
+**No production deployment.** RC12 and staging main unchanged; this package is restricted to a frozen isolated restore. Do not link the Supabase CLI to TTR Log or run against any cloud project. No real backup or credentials are in Git.
+
+## Package / order
+1. Check owner-controlled encrypted final RC12 backup, checksum, independent restore and PostgreSQL 17 version. Capture full schema and data manifests in private local storage; no production data in GitHub Actions.
+2. `foundation.sql`: creates 35 private tables, scoped internal FKs, checks/indexes, role catalog and deny-by-default RLS/revokes. S2 change to S1: **defer FKs referencing public legacy tables** until guarded cutover; adding reverse RI triggers would block legacy deletes even when shadow not active. Backfill checks reference validity from legacy FK integrity and validates key equality. S3 must add checked references or explicit retention-safe guards prior to publication. Nothing in public is altered by these scripts.
+3. `backfill.sql`: REPEATABLE READ transaction with legacy share locks on disposable restore; one baseline revision and immutable UUID crosswalk per competition; full scoped source and shadow digests retained in private audit marker. Exact unchanged rerun is no-op; divergent source or shadow raises error, no partial update. No direct live/continuous synchronization. Captures only factual legacy context (current RC12 projection, not historical event time). For NULL qualifier retain raw time in legacy_scheduled_time and canonical UNKNOWN with no instant. NB → NOT_BEFORE lower bound; FB → FOLLOWED_BY with no planned instant or invented predecessor. Only modern Asia/Shanghai and UTC/Etc/UTC NB accepted pending verified timezone offset policy. Stage status/venue/roster/rotation avoid fabricated facts. Per-field evidence records normalized assertion and source locator/hash, not fabricated raw PDF/source column; actual raw record retained in encrypted source restore. Later parser/source imports and mutation service are S3/S4.
+4. `verify.sql`: 35 tables/RLS/privileges, no reverse public RI, crosswalk/reconstruction every legacy match column, all review context, roster, assignments, time semantics, evidence, shadow mode. This is verification of baseline data, not cross-row guards for future general writer. No canonical API grants, no writer path, no publish.
+5. `run-isolated.sh`: explicitly selected allowlisted Docker container, PostgreSQL 17, compare existing S1 read-only manifest for 10 datasets, compare full private digest on rerun. Synthetic-only drift, denied roles, FK, rollback/reapply tests run only with local CI opt-in; owner restore does not destructively test. SQL scripts require explicit session marker passed by this wrapper; marker alone does not provide production authorization.
+6. `rollback-isolated.sql`: **only disposable shadow test** with no canonical writes; drops csdm schema on isolated synthetic replay. Never use on deployed environment. Rollback/reapply generates new UUIDs because the entire disposable schema was removed; public data must remain identical. Exact ordinary rerun retains IDs.
+7. GitHub workflow `TTR CSDM S2 Foundation` creates an isolated local Supabase stack PostgreSQL 17, restores the existing sanitized RC12 schema/fixture, replays reviewed RBAC SQL, sets synthetic NB/FB examples, generates timestamped migration files via pinned Supabase CLI, executes the same reviewed SQL with psql, runs checks and previous API matrix, uploads generated *isolated* migration artifacts only if PASS. The migrations are not applied to a linked remote project; psql intentionally does not mark Supabase migration history. Actual deployment history is a later stage.
+
+## Owner local restore (must verify container)
+Run from checkout on branch design/csdm-v1. Stop other writer processes in the isolated restore, confirm named Docker container is truly independent and fresh (no csdm schema), capture backup/manifest, then use:
+
+```bash
+docker ps --format '{{.Names}} {{.Status}}'
+# Example only: verify exact name in local Docker. Do not point at Production.
+bash db/csdm/s2/run-isolated.sh supabase_db_restore-sandbox
+```
+
+If the physical container name differs, review and adapt the allowlist **only after** confirming the restored database identity. Do not set S2_SYNTHETIC_CI on the owner restore. A drift failure is a gate, not instructions to force overwrite/drop. No automatic retry on failed SQL. Actual 63/60/130/97 counts from prior captured production read-only snapshot are expected only for a restored copy of that same moment, not synthetic CI. A fresh restore may legitimately have new rows, in which case compare its own before/after manifest. Compare row-wise exact source to projection; after restoration confirm 63 mapped matches and 60 contexts if input is the original RC12 final snapshot. Confirm raw angle/supplemental values including 11 records remain exact. Preserve original snapshot/deployment artifacts.
+
+## Test evidence and limits
+- Existing sanitized RC12 fixture has 2 competitions/4 matches/8 real-auth synthetic reviews, 10 Combined observations and 6 angle observations; synthetic NB/FB and NULL qualifiers exercise time mapping and unresolved slots. No real person/review copied into CI.
+- Static checks performed locally: Bash/YAML, S1 JSON contract (17/17). CI is independent evidence; do not label PASS until actual run logs and gates reviewed.
+- S2 cannot close on synthetic alone: owner actual isolated RC12 restore + comparison and backup/restore verification required. SQL advisors and full catalog review on actual local restored schema still required; public analytics views deliberately unchanged. Existing role matrix executed by prior reusable harness only if workflow reaches it. S2 cannot prove S3 concurrency/security of future writer; no interfaces or canonical writes enabled.
+- Rollback from production or any post-cutover change is explicitly excluded.
+
+## Acceptance
+F01 exact legacy content/analytics before vs after; F02 identical private rerun; F03 source drift denied; F04 private drift denied; F05 role denial and scoped FK; F06 rollback/reforward parity on synthetic. Inspect logs and actual manifest without exposing private data. On real restore F01/F02 and verify.sql plus documented backup/restore and advisors. S2-F1–F4 from S1 remain gated by actual restore evidence. No S3 implementation or production actions authorized by this package.
