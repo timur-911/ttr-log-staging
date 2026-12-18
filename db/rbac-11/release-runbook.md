@@ -1,4 +1,7 @@
 # RBAC-11G — Production release runbook
+
+**Current status (2026-12-18): CLOSED / GO — RC12 is the final live Production Release.** See [Final Go/No-Go Report](final-go-no-go-report.md) for final owner acceptance, Production Smoke Test PASS (10/10), opening evidence and residual limitations. All earlier NO-GO/PENDING statements and command blocks below are retained as historical preparation and recovery evidence, not current instructions. Do not replay the cutover. No additional Production changes are authorized by closure.
+
 2026-12-17 | Technical acceptance PASS; deployment NO-GO pending operational gates. This is a command-level operator runbook, not authorization to execute Production writes. No Production writes performed in preparation.
 
 ## Immutable inputs and evidence
@@ -160,3 +163,7 @@ Owner explicitly confirms no external users or programs with direct write access
 
 ## Final maintenance and backup acceptance — 2026-12-18
 Owner explicitly granted MAINTENANCE GO only, excluding migration and publication. Operator-reported final resume result: MAINTENANCE & FINAL BACKUP PASS (8/8), state MAINTENANCE_BACKUP_VERIFIED_GATE_ON; gate HTTP 503/PT503 verified; fresh encrypted backup independently retrieved, restored and locally rehearsed; local sandbox stopped, volumes preserved. Production profiles/schema/counts unchanged, final data manifest 2c0d80ccdb65a9a0829495999e48833f; approved deployment 47b3c8b6db2c4c1e671ef667ad1706b71c835387. Auth fingerprints unchanged at sampled checkpoints; full managed Auth freeze not established. Temporary local startup port collision, pooler connectivity and active network interface blockers were resolved sufficiently for successful resume; no automatic Production rollback or cleanup. Production migration, remote tag and Git push not executed per operator report. Original backup and private resume logs retained by operator; no private data or paths committed. Pre-cutover readiness PASS within scoped maintenance model, not authorization for cutover. Keep users out. Before any Production migration, recheck gate, all manifests including Auth against final backup, remote main and pinned scripts/commit; stop on drift. Explicit separate CUTOVER GO required. Service-role recovery HTTP 403 cause remains unresolved; use scoped authenticated recovery checks, do not claim full service-role recovery. No Production modifications performed by this documentation update.
+
+
+## Final closure — 2026-12-18
+Production opening PASS (5/5), post-deployment verification PASS (6/6), Production Smoke Test owner-confirmed PASS (10/10). Independent closure checks confirmed main `47b3c8b6db2c4c1e671ef667ad1706b71c835387`, catalog maintenance hook absent, migrated profile/schema fingerprints unchanged, 1 admin/3 match officials and 60/130/97 observation counts. Overall covered data fingerprint changed after opening; see final report for qualification. RBAC-11G CLOSED, RC12 final Production Release. This supersedes all earlier operational NO-GO records. See [Final Go/No-Go Report](final-go-no-go-report.md).
