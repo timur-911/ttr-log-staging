@@ -2,7 +2,7 @@
 const page=document.body.dataset.page;
 const perfLog=window.TTRPerf;perfLog.init(page);perfLog.mark('startup.appStart');
 const pageUrls={entry:'index.html',journal:'journal.html',dashboard:'dashboard.html',statistics:'statistics.html',export:'export.html',loginLog:'login-log.html'};
-const db=window.stagingDB;
+const db=window.TTREnv.createClient();
 const C='chengdu-2026', $=id=>document.getElementById(id), v=id=>$(id).value, num=id=>v(id)===''?null:Number(v(id)), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let reviewsLoadedAt=null,combinedAngles=null,combinedAnglesLoadedAt=null,combinedAnglesError='',combinedObservations=null,combinedObservationsLoadedAt=null,combinedObservationsError='',reviewLoadSequence=0;
 let canViewLoginLog=false,loginLogLoading=false,loginAuditWarning='';
@@ -16,8 +16,8 @@ function requirePermission(permission,record){if(!accessValidated||!workspaceRea
 function requireEdit(record){if(!accessValidated||!workspaceReady||!canEditReview(record))throw Error('Access denied.');}
 function defaultPage(){return pageUrls[permissions?.landing(permissionContext)||'journal'];}
 function applyRoleUI(){const view=window.TTRRoleUI.describe(permissionContext);$('identity').textContent=user.email+' · '+view.name+' · Chengdu 2026';$('accessMode').textContent=view.note;$('accessMode').hidden=!view.note;window.TTRRoleUI.applyNavigation(document.querySelector('#app nav'),permissionContext);if(page==='entry')$('scheduleEdit').hidden=!can('schedule.manage');}
-function redirectDenied(message,destination=defaultPage()){try{sessionStorage.setItem('ttr-staging-access-notice',JSON.stringify({userId:user.id,destination,message}));}catch{}clearDataCache();leaving=true;location.replace(destination);}
-function consumeAccessNotice(){try{const raw=sessionStorage.getItem('ttr-staging-access-notice');if(!raw)return;sessionStorage.removeItem('ttr-staging-access-notice');const n=JSON.parse(raw);if(n.userId===user.id&&n.destination===pageUrls[page]&&typeof n.message==='string'){$('accessNotice').textContent=n.message;$('accessNotice').hidden=false;}}catch{}}
+function redirectDenied(message,destination=defaultPage()){try{sessionStorage.setItem(window.TTREnv.keyPrefix+'access-notice',JSON.stringify({userId:user.id,destination,message}));}catch{}clearDataCache();leaving=true;location.replace(destination);}
+function consumeAccessNotice(){try{const raw=sessionStorage.getItem(window.TTREnv.keyPrefix+'access-notice');if(!raw)return;sessionStorage.removeItem(window.TTREnv.keyPrefix+'access-notice');const n=JSON.parse(raw);if(n.userId===user.id&&n.destination===pageUrls[page]&&typeof n.message==='string'){$('accessNotice').textContent=n.message;$('accessNotice').hidden=false;}}catch{}}
 function formFingerprint(){return JSON.stringify([type,editing,...Array.from($('reviewForm').querySelectorAll('input,select,textarea')).filter(e=>e.type!=='file').map(e=>[e.id,e.value,e.checked])]);}
 function markFormClean(){if(page==='entry')formBaseline=formFingerprint();}
 function hasUnsavedForm(){return page==='entry'&&formBaseline!==null&&(busy||formFingerprint()!==formBaseline);}
@@ -25,7 +25,7 @@ function clearEditUrl(){const url=new URL(location.href);if(url.searchParams.has
 window.addEventListener('beforeunload',e=>{if(!leaving&&hasUnsavedForm()){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',e=>{if(e.persisted)$('app').hidden=true;});
 window.addEventListener('pageshow',e=>{if(e.persisted){$('app').hidden=true;leaving=true;location.reload();}});
-function filterKey(){return 'ttr-staging-filters-v1:'+C+':'+user.id+':'+page;}
+function filterKey(){return window.TTREnv.keyPrefix+'filters-v1:'+C+':'+user.id+':'+page;}
 function readFilters(){try{return JSON.parse(sessionStorage.getItem(filterKey())||'{}')||{}}catch{return {}}}
 function saveFilters(){if(!user||!workspaceReady||!['dashboard','statistics'].includes(page))return;try{let state=page==='dashboard'?window.captureDashboardState?.():window.captureAngleState?.();if(page==='statistics')state={...state,statisticsTable};sessionStorage.setItem(filterKey(),JSON.stringify(state||{}));}catch{}}
 window.addEventListener('pagehide',saveFilters);
@@ -97,7 +97,7 @@ let dataCache=null,cacheUsed=false;
 const staleDatasets=new Set();let swrTask=null,swrWarning='',swrUpdating=false;
 function cacheStorage(name){try{return window[name]}catch{return null}}
 function clearDataCache(){dataCache?.close();dataCache=null;window.TTRCache.purge(cacheStorage('sessionStorage'));}
-function activateDataCache(){dataCache?.close();const storage=cacheStorage('sessionStorage'),signals=cacheStorage('localStorage'),environment='staging';window.TTRCache.retainScope(storage,environment,C,user.id,role);dataCache=window.TTRCache.create({storage,signals,environment,competition:C,userId:user.id,role});}
+function activateDataCache(){dataCache?.close();const storage=cacheStorage('sessionStorage'),signals=cacheStorage('localStorage'),environment=window.TTREnv.name;window.TTRCache.retainScope(storage,environment,C,user.id,role);dataCache=window.TTRCache.create({storage,signals,environment,competition:C,userId:user.id,role});}
 function invalidateReviewCache(){dataCache?.invalidate(window.TTRCache.reviews);}
 function invalidateScheduleCache(){dataCache?.invalidate(['team_matches',...window.TTRCache.reviews]);}
 async function dataset(table,modify,allowCache=false){
@@ -314,7 +314,7 @@ function refreshChallengers(preserve=true){
  opts('challenger',allowed.map(e=>[e.player_id,`${e.team_code} · ${name(players,e.player_id)}`]).sort((a,b)=>a[1].localeCompare(b[1])),selected);
  targetChange();
 }
-function selectMatch(){let m=matchBy(v('match'));let os=officials.map(o=>[o.id,`${o.name} (${o.association_code})`]);let [u,a]=rotatedCrew(m,num('individual')||1);opts('umpire',os,u);opts('assistant',os,a);renderMatchCount();opts('teamA',teams.map(t=>[t.code,t.code+' · '+t.name]),m?.team_a);opts('teamB',teams.map(t=>[t.code,t.code+' · '+t.name]),m?.team_b);$('matchInfo').textContent=m?`${m.stage} · Session ${m.session_number}`+(!m.team_a||!m.team_b?' · Teams not confirmed — administrator must update schedule.':''):'';refreshChallengers(false);if(user&&!editing)localStorage.setItem('ttr-staging-context-'+user.id,JSON.stringify({day:v('day'),table:v('table'),match:v('match')}));}
+function selectMatch(){let m=matchBy(v('match'));let os=officials.map(o=>[o.id,`${o.name} (${o.association_code})`]);let [u,a]=rotatedCrew(m,num('individual')||1);opts('umpire',os,u);opts('assistant',os,a);renderMatchCount();opts('teamA',teams.map(t=>[t.code,t.code+' · '+t.name]),m?.team_a);opts('teamB',teams.map(t=>[t.code,t.code+' · '+t.name]),m?.team_b);$('matchInfo').textContent=m?`${m.stage} · Session ${m.session_number}`+(!m.team_a||!m.team_b?' · Teams not confirmed — administrator must update schedule.':''):'';refreshChallengers(false);if(user&&!editing)localStorage.setItem(window.TTREnv.keyPrefix+'context-'+user.id,JSON.stringify({day:v('day'),table:v('table'),match:v('match')}));}
 function visibilityAspect(){return $('visStrike').checked?'strike':'minimum';}
 function validVisibility(s){return /^(?:\d{0,3})(?:\.\d{0,2})?$/.test(s)&&(s===''||s==='.'||Number(s)<=100);}
 function visibilityRule(label,aspect){
@@ -427,7 +427,7 @@ function targetChange(){
  syncOutcome();
 }
 function resetReview(){editing=null;version=null;pendingId=null;for(const id of ['challenger','subject','caller','outcome','angle','height','visibility','game','scoreA','scoreB','notes'])$(id).value='';$('p2p').checked=false;$('target').value='official';selectType(null);$('saveReview').textContent='Save TTR challenge';$('cancelEdit').hidden=true;renderMatchCount();}
-function initForm(){let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-staging-context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=!can('schedule.manage');}
+function initForm(){let saved={};try{saved=JSON.parse(localStorage.getItem(window.TTREnv.keyPrefix+'context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=!can('schedule.manage');}
 async function start(session){
  if(loading||leaving)return;
  loading=true;const cycle=++authCycle;authView('initializing','Checking access…');resetLoginLogAccess();
@@ -480,7 +480,7 @@ async function start(session){
   if(staleDatasets.size)void revalidateWorkspace();
   if(channel)await db.removeChannel(channel);
   if(leaving)return;
-  channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!swrUpdating&&!swrWarning&&!$('status').classList.contains('error'))status('Staging · local demo journal');}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
+  channel=db.channel('ttr-live').on('postgres_changes',{event:'*',schema:'public',table:'ttr_reviews'},()=>{invalidateReviewCache();if(workspaceFetch){const pending=workspaceFetch;void pending.catch(()=>{}).then(()=>{if(!leaving)loadReviews().catch(e=>status(e.message,true));});}else loadReviews().catch(e=>status(e.message,true));}).subscribe(s=>{if(leaving)return;if(s==='SUBSCRIBED'){if(!cacheUsed&&!swrUpdating&&!swrWarning&&!$('status').classList.contains('error'))status(window.TTREnv.liveStatus);}else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')status('Live updates unavailable. Use Refresh.',true);});
  }catch(e){authFailure(e);}finally{loading=false;}
 }
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(loading)return;const email=v('email'),password=v('password');$('password').value='';authView('initializing','Signing in…');status('Signing in…');try{perfLog.nextAttempt();const {data,error}=await perfLog.measure('auth.signin',()=>db.auth.signInWithPassword({email,password}));if(error||!data?.session){authView('unauthenticated');status(error?.message||'Sign-in did not return a session.',true);return;}await start(data.session);}catch(e){authView('unauthenticated');status(e.message||'Sign-in failed.',true);}};$('logout').onclick=async()=>{if(hasUnsavedForm()&&!confirm('Discard unsaved review changes and sign out?'))return;leaving=true;$('app').hidden=true;let error;try{({error}=await db.auth.signOut());}catch(e){error=e;}if(error){leaving=false;$('app').hidden=!accessValidated;status(error.message,true);return;}++authCycle;permissionContext=null;clearDataCache();resetLoginLogAccess();if(channel)await db.removeChannel(channel);location.reload();};

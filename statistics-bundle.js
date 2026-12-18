@@ -1,4 +1,4 @@
-window.angleReportSnapshot=[];
+window.angleReportSnapshot=Array.isArray(window.angleReportSnapshot)?window.angleReportSnapshot:[];
 ;
 'use strict';
 (function(){
@@ -175,9 +175,10 @@ async function refreshReport(automatic=false){
  reportBusy=true;button.disabled=true;button.textContent='Refreshing…';status.textContent='Reading Report…';
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
  try{
- const url=new URL('mock-report.csv',location.href);
- url.searchParams.set('format','csv');url.searchParams.set('gid','804251037');url.searchParams.set('_',String(Date.now()));
- throw Error('External Report refresh disabled in Staging. Synthetic snapshot retained.'); const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:controller.signal});
+ if(!window.TTREnv.report.enabled)throw Error(window.TTREnv.report.disabledMessage);
+ const url=new URL(window.TTREnv.report.url,location.href);
+ url.searchParams.set('format','csv');url.searchParams.set('gid',window.TTREnv.report.gid);url.searchParams.set('_',String(Date.now()));
+ const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:controller.signal});
  if(!response.ok)throw Error('Google Sheets returned HTTP '+response.status);
  const csv=await response.text();
  if(/^\s*</.test(csv)||/text\/html/i.test(response.headers.get('content-type')||''))throw Error('Google returned a sign-in page or HTML instead of CSV.');

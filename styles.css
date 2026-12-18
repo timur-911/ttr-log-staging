@@ -32,5 +32,4 @@ nav a{font:inherit;border:1px solid var(--line);border-radius:7px;padding:11px;b
 
 /* RBAC role context and access feedback */
 #accessMode{font-size:12px;margin:4px 0 0;color:#aab9c9}#accessNotice{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:7px;padding:10px 12px;margin:10px 0;color:#eef3f8;background:var(--panel)}
-
 .staging-banner{background:#513a19;color:#ffe0a0;border:1px solid #d69e36;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px}

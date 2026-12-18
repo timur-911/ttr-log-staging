@@ -15,14 +15,13 @@
  function paint(){const a=attempt;if(typeof root.requestAnimationFrame==='function')root.requestAnimationFrame(()=>root.requestAnimationFrame(()=>{if(a===attempt&&!root.document?.hidden)mark('workspace.paint');}));}
  function nav(){try{const n=perf?.getEntriesByType?.('navigation')?.[0];if(!n)return null;return {type:['navigate','reload','back_forward','prerender'].includes(n.type)?n.type:'unknown',responseEndMs:round(n.responseEnd),domContentLoadedMs:round(n.domContentLoadedEventEnd),loadEndMs:round(n.loadEventEnd),transferBytes:n.transferSize||0};}catch{return null;}}
  // Allowlist static asset identities only. Never retain API URLs, query strings or extension URLs.
- const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js','dashboard-bundle.js','statistics-bundle.js']);
- const externalAssets=new Map([
-  ['mock-db.js','mock-db'],
-  ['https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js','d3'],
-  ['https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js','xlsx'],
-  ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js','pdfjs'],
-  ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js','pdf-worker']
- ]);
+ const localAssets=new Set(['styles.css','app.js','data-cache.js','resource-loader.js','performance.js','mock-db.js','analytics-core.js','dashboard.js','angle-report-snapshot.js','angle-viz.js','schedule-import.js','dashboard-bundle.js','statistics-bundle.js','env-config.js','mock-angle-snapshot.js','supabase.js','d3.min.js','xlsx.full.min.js','pdf.min.js','pdf.worker.min.js']);
+ // Library locations come from the environment configuration, so the same code
+ // serves local pinned vendor files and any other configured location.
+ const externalAssets=new Map([['client','supabase-js'],['d3','d3'],['xlsx','xlsx'],['pdf','pdfjs'],['pdfWorker','pdf-worker']].map(([key,name])=>{
+  const resolved=new URL(root.TTREnv.libraries[key],new URL('.',root.location.href));
+  return [resolved.origin+resolved.pathname,name];
+ }));
  function resources(){
   try{
    const base=new URL('.',root.location.href);
@@ -30,13 +29,13 @@
     let u;try{u=new URL(r.name);}catch{return [];}
     const file=u.pathname.split('/').pop();
     const same=u.origin===base.origin&&u.pathname===new URL(file,base).pathname;
-    const asset=same&&localAssets.has(file)?file:externalAssets.get(u.origin+u.pathname);
+    const asset=same&&localAssets.has(file)?file:(externalAssets.get(u.origin+u.pathname)||null);
     if(!asset)return [];
     return [{asset,initiator:['script','link','css','other','fetch'].includes(r.initiatorType)?r.initiatorType:'other',startMs:round(r.startTime),durationMs:round(r.duration),responseEndMs:round(r.responseEnd),transferBytes:r.transferSize||0,encodedBytes:r.encodedBodySize||0,decodedBytes:r.decodedBodySize||0}];
    }).slice(0,100);
   }catch{return [];}
  }
- function snapshot(){return {schema:3,version:'0.9.0-rc11-staging',page,attempt,clock:'milliseconds since navigation start',navigation:nav(),resources:resources(),events:events.map(x=>({...x})),dropped};}
+ function snapshot(){return {schema:3,version:root.TTREnv.diagnosticsVersion,page,attempt,clock:'milliseconds since navigation start',navigation:nav(),resources:resources(),events:events.map(x=>({...x})),dropped};}
  function history(){try{const h=JSON.parse(root.sessionStorage.getItem(KEY)||'[]');return Array.isArray(h)?h.slice(-HISTORY):[];}catch{return [];}}
  function save(){if(saved)return;saved=true;try{const h=history();h.push(snapshot());root.sessionStorage.setItem(KEY,JSON.stringify(h.slice(-HISTORY)));}catch{}}
  function clear(){events=[];dropped=0;try{root.sessionStorage.removeItem(KEY);}catch{}}
