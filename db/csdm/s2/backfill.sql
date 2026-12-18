@@ -135,13 +135,13 @@ BEGIN
   -- not original-event metadata or new factual declarations.
   INSERT INTO csdm.review_context(review_id,competition_id,contest_id,revision_no,context_basis,context)
    SELECT r.id,c.id,l.contest_id,1,'legacy_baseline',
-    jsonb_build_object('legacy_match_id',r.match_id,'match_date',m.match_date,'table_number',m.table_number,
-       'scheduled_time',m.scheduled_time,'time_qualifier',m.time_qualifier,'stage',m.stage,'team_a',m.team_a,'team_b',m.team_b,
+    jsonb_build_object('legacy_match_id',r.match_id,'match_date',lm.match_date,'table_number',lm.table_number,
+       'scheduled_time',lm.scheduled_time,'time_qualifier',lm.time_qualifier,'stage',lm.stage,'team_a',lm.team_a,'team_b',lm.team_b,
        'individual_match_number',r.individual_match_number,'discipline',r.discipline,'umpire_id',r.umpire_id,
        'assistant_umpire_id',r.assistant_umpire_id,'caller_role',r.calling_official,'challenger_id',r.challenger_id,
        'subject_player_id',r.subject_player_id,'caller_id',o.caller_id,'calling_official',o.calling_official,
        'challenger_team',o.challenger_team,'subject_team',o.subject_team,'challenger_name',o.challenger_name,'subject_name',o.subject_name)
-   FROM public.ttr_reviews r JOIN public.team_matches m ON m.id=r.match_id AND m.competition_id=r.competition_id
+   FROM public.ttr_reviews r JOIN public.team_matches lm ON lm.id=r.match_id AND lm.competition_id=r.competition_id
    JOIN csdm.legacy_match_map l ON l.legacy_match_id=r.match_id AND l.competition_id=r.competition_id
    JOIN public.ttr_analytics_observations o ON o.review_id=r.id AND o.competition_id=r.competition_id AND o.data_source='TTR Log'
    WHERE r.competition_id=c.id;
