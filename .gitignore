@@ -1,0 +1,6 @@
+
+# Python bytecode from the design-phase validators
+__pycache__/
+
+# macOS folder metadata
+.DS_Store

@@ -8,6 +8,7 @@
 // module does is state what a document said and where each statement was read.
 
 import { ROLE_BY_POSITION } from './grid-extract.mjs';
+import { linkAssignments } from './roster-extract.mjs';
 
 const uuid = () => (globalThis.crypto && globalThis.crypto.randomUUID)
   ? globalThis.crypto.randomUUID()
@@ -109,6 +110,16 @@ export function buildEnvelope(options) {
 
   const documentId = sourceDocument.localId || 'doc1';
   const blocks = extraction.blocks || [];
+
+  // Supplying a roster is a statement that these references belong to these
+  // people, so the envelope does not depend on the caller having linked them
+  // first. Left to call order, a forgotten linkAssignments turns every official
+  // into "unresolved" while a roster sits right there — a silent loss of the
+  // names, and exactly the kind of quiet wrongness this layer exists to avoid.
+  if (roster && blocks.some(b => b.assignments.some(a => a.officials === undefined))) {
+    linkAssignments(blocks, roster);
+  }
+
   const assignments = blocks.flatMap(b => b.assignments);
   const candidates = assignments.map((a, i) => candidateOf(a, i, documentId, roster));
 

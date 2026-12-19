@@ -235,5 +235,42 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
        conflict.issues.some(i => i.code === 'DECLARED_INDIVIDUAL_BUT_TIE_PRINTED'));
   }
 
+  // --- K. a roster given is a roster used -------------------------------
+  // Whether the caller linked the references beforehand must not change what
+  // the envelope says. Left to call order, a forgotten link turned every
+  // official into "unresolved" with the roster sitting right there.
+  {
+    const env = await import(path.join('file://', __dirname, '../csdm/envelope.mjs'));
+    const book = roster.readRoster(F.numericGridRosterRight);
+    ok('K the fixture carries a roster at all', book.count > 0);
+
+    const linkedFirst = grid.extractDocument(F.numericGridRosterRight);
+    roster.linkAssignments(linkedFirst.blocks, book);
+    const a = env.buildEnvelope({
+      extraction: linkedFirst, roster: book, competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'c'.repeat(64) }, batchId: 'fixed'
+    });
+
+    const b = env.buildEnvelope({
+      extraction: grid.extractDocument(F.numericGridRosterRight),
+      roster: book, competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'c'.repeat(64) }, batchId: 'fixed'
+    });
+
+    const named = e => e.candidates.flatMap(c => c.fields.officials.value).filter(o => o.raw_name).length;
+    ok('K linking first names somebody', named(a) > 0);
+    check('K an envelope built without linking first names the same people', named(b), named(a));
+    check('K and is identical in every other respect', JSON.stringify(b), JSON.stringify(a));
+
+    // Without a roster the references stay references: that is honest, not a bug.
+    const c = env.buildEnvelope({
+      extraction: grid.extractDocument(F.numericGridRosterRight),
+      competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'c'.repeat(64) }, batchId: 'fixed'
+    });
+    ok('K with no roster every official is marked unresolved',
+       c.candidates.flatMap(x => x.fields.officials.value).every(o => o.unresolved === true));
+  }
+
   console.log(`${n} CSDM extraction assertions passed`);
 })().catch(e => { console.error(e); process.exit(1); });

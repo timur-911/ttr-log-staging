@@ -1,0 +1,42 @@
+[
+  {
+    "file": "supabase.js",
+    "package": "@supabase/supabase-js",
+    "version": "2.89.0",
+    "distribution": "dist/umd/supabase.js",
+    "sha256": "095640c157e0463ca9676055d983d32d1236ac1f3d33e20b654f741f7d363402",
+    "npmIntegrity": "sha512-KlaRwSfFA0fD73PYVMHj5/iXFtQGCcX7PSx0FdQwYEEw9b2wqM7GxadY+5YwcmuEhalmjFB/YvqaoNVF+sWUlg=="
+  },
+  {
+    "file": "d3.min.js",
+    "package": "d3",
+    "version": "7.9.0",
+    "distribution": "dist/d3.min.js",
+    "sha256": "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539",
+    "npmIntegrity": "sha512-e1U46jVP+w7Iut8Jt8ri1YsPOvFpg46k+K8TpCb0P+zjCkjkPnV7WzfDJzMHy1LnA+wj5pLT1wjO901gLXeEhA=="
+  },
+  {
+    "file": "xlsx.full.min.js",
+    "package": "xlsx",
+    "version": "0.18.5",
+    "distribution": "dist/xlsx.full.min.js",
+    "sha256": "c9506197caf809a075b6dee1da0d36fb19da7158ffe8a88e7b0c96c5d8623c99",
+    "npmIntegrity": "sha512-dmg3LCjBPHZnQp5/F/+nnTa+miPJxUXB6vtk42YjBBKayDNagxGEeIdWApkYPOf3Z3pm3k62Knjzp7lMeTEtFQ=="
+  },
+  {
+    "file": "pdf.min.js",
+    "package": "pdfjs-dist",
+    "version": "3.11.174",
+    "distribution": "build/pdf.min.js",
+    "sha256": "5b5799e6f8c680663207ac5b42ee14eed2a406fa7af48f50c154f0c0b1566946",
+    "npmIntegrity": "sha512-TdTZPf1trZ8/UFu5Cx/GXB7GZM30LT+wWUNfsi6Bq8ePLnb+woNKtDymI2mxZYBpMbonNFqKmiz684DIfnd8dA=="
+  },
+  {
+    "file": "pdf.worker.min.js",
+    "package": "pdfjs-dist",
+    "version": "3.11.174",
+    "distribution": "build/pdf.worker.min.js",
+    "sha256": "feabdf309770ed24bba31a5467836cdc8cf639c705af27d52b585b041bb8527b",
+    "npmIntegrity": "sha512-TdTZPf1trZ8/UFu5Cx/GXB7GZM30LT+wWUNfsi6Bq8ePLnb+woNKtDymI2mxZYBpMbonNFqKmiz684DIfnd8dA=="
+  }
+]

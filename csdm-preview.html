@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Schedule Preview | TTR Log</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+.prev-drop{border:1px dashed var(--line);border-radius:9px;padding:14px;background:#101722}
+.prev-drop.over{border-color:var(--accent);background:#1b2a2a}
+.prev-file{font-size:13px;color:#c5d0de;margin-top:8px;overflow-wrap:anywhere}
+.prev-issue{display:grid;grid-template-columns:auto 1fr;gap:10px;padding:8px 0;border-bottom:1px solid #233041;font-size:13px}
+.prev-issue code{color:#eab76b;font-size:12px;white-space:nowrap}
+.prev-issue p{margin:0;overflow-wrap:anywhere}
+.prev-unres{color:#ff9797}
+.prev-role{font-size:11px;color:#aab9c9}
+.prev-tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11px;color:#aab9c9;margin-left:6px}
+.prev-tag.carried{border-color:#eab76b;color:#eab76b}
+.prev-wrap{max-height:620px}
+.prev-wrap td{white-space:normal}
+</style>
+</head>
+<body>
+<main>
+  <p class="staging-banner">Development preview. Files are read in this browser only — nothing is uploaded, and nothing is written to the database.</p>
+
+  <h1>Table Tennis Review Log</h1>
+  <h2>Schedule preview</h2>
+  <p class="muted">Reads an umpire duty schedule and reports what it found, what it could not read, and what still needs a person to settle. The reading is the same code the import will use.</p>
+
+  <section>
+    <div class="grid">
+      <label>Competition
+        <select id="competition"></select>
+        <small class="muted" id="competitionNote">Chosen from the reviewed list in the project.</small>
+      </label>
+      <label>Date of these duties
+        <input type="date" id="dutyDate">
+        <small class="muted">The day the schedule covers.</small>
+      </label>
+    </div>
+
+    <div class="grid" style="margin-top:12px">
+      <div>
+        <label for="scheduleFile">Duty schedule (PDF)</label>
+        <div class="prev-drop" id="scheduleDrop">
+          <input type="file" id="scheduleFile" accept="application/pdf" class="wide">
+          <p class="prev-file" id="scheduleName">No file chosen.</p>
+        </div>
+      </div>
+      <div>
+        <label for="rosterFile">Separate roster, if the schedule carries none (PDF, optional)</label>
+        <div class="prev-drop" id="rosterDrop">
+          <input type="file" id="rosterFile" accept="application/pdf" multiple class="wide">
+          <p class="prev-file" id="rosterName">No file chosen.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="run" disabled>Read the schedule</button>
+      <button id="download" disabled>Download the import envelope</button>
+    </div>
+    <p id="status"></p>
+  </section>
+
+  <section id="result" hidden>
+    <h2>What was found</h2>
+    <div class="metrics">
+      <div class="metric"><strong id="mBlocks">0</strong><small>session blocks</small></div>
+      <div class="metric"><strong id="mCells">0</strong><small>assignment cells</small></div>
+      <div class="metric"><strong id="mNamed">0</strong><small>officials named</small></div>
+      <div class="metric"><strong id="mUnres">0</strong><small>references unresolved</small></div>
+    </div>
+
+    <h3>Coverage of the text on the page</h3>
+    <p class="muted" id="coverage"></p>
+
+    <h3 id="issuesHead">Needs a person</h3>
+    <div id="issues"></div>
+
+    <h3>Assignments</h3>
+    <div class="scroll prev-wrap">
+      <table>
+        <thead><tr><th>Page</th><th>Time</th><th>Resource</th><th>Match</th><th>Officials</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <nav>
+    <a href="index.html">New TTR</a>
+    <a href="journal.html">Journal</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="statistics.html">Statistics</a>
+    <a href="export.html">Export</a>
+  </nav>
+</main>
+
+<script src="vendor/pdf.min.js"></script>
+<script type="module">
+import { configureWorker, pageItemsFromFile, sha256Hex } from './csdm/pdf-browser.mjs';
+import { extractDocument } from './csdm/grid-extract.mjs';
+import { readRoster, linkAssignments, groupIndex } from './csdm/roster-extract.mjs';
+import { buildEnvelope } from './csdm/envelope.mjs';
+import { loadCompetitions, isTeamEvent } from './csdm/competitions.mjs';
+
+const $ = id => document.getElementById(id);
+const status = $('status');
+const say = (text, bad) => { status.textContent = text; status.classList.toggle('error', !!bad); };
+
+configureWorker('vendor/pdf.worker.min.js');
+
+let catalogue = null, envelope = null;
+
+// The list is part of the project, not a service: a failure to read it is a
+// broken deployment, not a network condition to retry.
+try {
+  const res = await fetch('csdm/competitions.json');
+  if (!res.ok) throw new Error(`competitions.json: ${res.status}`);
+  catalogue = loadCompetitions(await res.json());
+  const sel = $('competition');
+  sel.append(new Option('— not stated —', ''));
+  for (const c of catalogue.all) {
+    sel.append(new Option(`${c.name} (${c.event_type.toLowerCase()})`, c.key));
+  }
+  $('competitionNote').textContent = `Reviewed list of ${catalogue.all.length}, last checked ${catalogue.checked}.`;
+} catch (e) {
+  say(`The competition list could not be read — ${e.message}`, true);
+}
+
+for (const [input, label, drop] of [['scheduleFile', 'scheduleName', 'scheduleDrop'], ['rosterFile', 'rosterName', 'rosterDrop']]) {
+  const el = $(input);
+  el.addEventListener('change', () => {
+    const names = [...el.files].map(f => `${f.name} (${Math.round(f.size / 1024)} KB)`);
+    $(label).textContent = names.length ? names.join(', ') : 'No file chosen.';
+    $('run').disabled = !$('scheduleFile').files.length;
+  });
+  const zone = $(drop);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('over');
+    el.files = e.dataTransfer.files;
+    el.dispatchEvent(new Event('change'));
+  });
+}
+
+const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function renderOfficials(a) {
+  if (!a.officials || !a.officials.length) return '<span class="muted">—</span>';
+  return a.officials.map((o, k) => {
+    const role = a.officialRoles && a.officialRoles[k];
+    const tag = role ? ` <span class="prev-role">${escape(role)}</span>` : '';
+    return o.name
+      ? `${escape(o.name)}${o.association ? ` <span class="prev-role">${escape(o.association)}</span>` : ''}${tag}`
+      : `<span class="prev-unres">#${escape(o.ref)} not in the roster</span>${tag}`;
+  }).join('<br>');
+}
+
+$('run').addEventListener('click', async () => {
+  const file = $('scheduleFile').files[0];
+  if (!file) return;
+  $('run').disabled = true; $('download').disabled = true; envelope = null;
+  say('Reading…');
+  try {
+    const pages = await pageItemsFromFile(file);
+    const profile = catalogue && $('competition').value ? catalogue.get($('competition').value) : null;
+    const doc = extractDocument(pages, { teamEvent: isTeamEvent(profile) });
+
+    // The roster inside the schedule first, then any the operator declared
+    // belongs with it. References are only comparable inside one competition,
+    // so nothing is merged that the operator did not pair.
+    const roster = { entries: new Map(readRoster(pages).entries) };
+    const conflicts = [];
+    for (const rf of $('rosterFile').files) {
+      const r = readRoster(await pageItemsFromFile(rf));
+      for (const [ref, entry] of r.entries) {
+        const seen = roster.entries.get(ref);
+        if (seen && (seen.name !== entry.name || seen.association !== entry.association)) {
+          conflicts.push({ code: 'ROSTER_REF_CONFLICT', message: `reference ${ref} is "${seen.name}" in one document and "${entry.name}" in another — left unresolved` });
+          continue;
+        }
+        if (!seen) roster.entries.set(ref, entry);
+      }
+    }
+    roster.groups = groupIndex(roster);
+    const linked = linkAssignments(doc.blocks, roster);
+
+    const cells = doc.blocks.reduce((a, b) => a + b.assignments.length, 0);
+    $('mBlocks').textContent = doc.blocks.length;
+    $('mCells').textContent = cells;
+    $('mNamed').textContent = linked.resolved;
+    $('mUnres').textContent = linked.unresolved;
+    const c = doc.coverage;
+    $('coverage').textContent =
+      `${c.observed} text items seen · ${c.emitted} read · ${c.ignored} recognised and set aside · ${c.unresolved} not read. `
+      + `Roster entries: ${roster.entries.size}.`;
+
+    const issues = [...doc.issues, ...linked.issues, ...conflicts];
+    $('issuesHead').textContent = issues.length ? `Needs a person (${issues.length})` : 'Needs a person — nothing';
+    $('issues').innerHTML = issues.length
+      ? issues.map(i => `<div class="prev-issue"><code>${escape(i.code)}</code><p>${escape(i.message || '')}</p></div>`).join('')
+      : '<p class="muted">Everything on the page was either read or recognised and set aside.</p>';
+
+    $('rows').innerHTML = doc.blocks.flatMap(b => b.assignments.map(a => `<tr>
+      <td>${b.page}</td>
+      <td>${escape(a.time || '—')}${a.timeSource === 'carried' ? '<span class="prev-tag carried">carried</span>' : ''}</td>
+      <td>${escape(a.column)}${a.dutyKind ? `<span class="prev-tag">${escape(a.dutyKind)}</span>` : ''}</td>
+      <td>${escape(a.tie || a.round || '—')}${a.crewRotation ? `<span class="prev-tag">${escape(a.crewRotation)}</span>` : ''}</td>
+      <td>${renderOfficials(a)}</td>
+    </tr>`)).join('') || '<tr><td colspan="5" class="muted">No assignment cells were read in this document.</td></tr>';
+
+    $('result').hidden = false;
+
+    // The envelope is offered only when it can be built honestly: it needs a
+    // competition and a date, and refusing is better than inventing either.
+    const date = $('dutyDate').value;
+    if (profile && date) {
+      envelope = buildEnvelope({
+        extraction: doc, roster,
+        competitionId: profile.key,
+        competitionProfile: profile,
+        sourceDocument: { sha256: await sha256Hex(file), sourceType: 'OFFICIAL_ASSIGNMENTS' },
+        dates: [date], coverageMode: 'PATCH',
+        adapterId: 'ttr:preview', adapterVersion: '1.0.0'
+      });
+      $('download').disabled = false;
+      say(`Read. ${cells} assignment cells, ${issues.length} point(s) for a person to settle.`);
+    } else {
+      say(`Read. ${cells} assignment cells, ${issues.length} point(s) for a person to settle. `
+        + `An envelope needs both a competition and a date before it can be built.`);
+    }
+  } catch (e) {
+    say(e.code === 'NO_TEXT_LAYER'
+      ? 'This PDF carries no text layer — it looks like a scan or a photograph, which this reader cannot yet handle.'
+      : `Could not read this document — ${e.message}`, true);
+  } finally {
+    $('run').disabled = false;
+  }
+});
+
+$('download').addEventListener('click', () => {
+  if (!envelope) return;
+  const blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: 'import-envelope.json' });
+  a.click();
+  URL.revokeObjectURL(url);
+});
+</script>
+</body>
+</html>
