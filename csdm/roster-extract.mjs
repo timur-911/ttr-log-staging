@@ -116,10 +116,19 @@ export function readRoster(pages, options = {}) {
 // is reported, never invented and never silently dropped: the assignment stays,
 // with that position marked unresolved.
 export function linkAssignments(blocks, roster) {
-  let resolved = 0, unresolved = 0;
+  let resolved = 0, unresolved = 0, stated = 0;
   const missing = new Map();
   for (const block of blocks) {
     for (const a of block.assignments) {
+      // Some forms print the official's name on the same line as the
+      // reference. There the document has already said who this is, and a
+      // roster read from that same document is a reading of these very rows:
+      // letting it overwrite them replaced names with the role glued to the
+      // name. What a document states about itself is not improved by guessing.
+      if (Array.isArray(a.officials) && a.officials.some(o => o.source === 'document')) {
+        stated += a.officials.length;
+        continue;
+      }
       // A lettered group resolves to the officials the roster puts in it.
       if (a.officialGroup && roster.groups && roster.groups.has(a.officialGroup)) {
         a.officialRefs = roster.groups.get(a.officialGroup);
@@ -136,5 +145,5 @@ export function linkAssignments(blocks, roster) {
   const issues = [...missing.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([ref, n]) => ({ code: 'OFFICIAL_REF_NOT_IN_ROSTER', message: `reference ${ref} used ${n} time(s), absent from the roster` }));
-  return { resolved, unresolved, missing, issues };
+  return { resolved, unresolved, stated, missing, issues };
 }

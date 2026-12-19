@@ -100,7 +100,7 @@
 <script src="vendor/pdf.min.js"></script>
 <script type="module">
 import { configureWorker, pageItemsFromFile, sha256Hex } from './csdm/pdf-browser.mjs';
-import { extractDocument } from './csdm/grid-extract.mjs';
+import { readSchedule } from './csdm/read-schedule.mjs';
 import { readRoster, linkAssignments, groupIndex } from './csdm/roster-extract.mjs';
 import { buildEnvelope } from './csdm/envelope.mjs';
 import { loadCompetitions, isTeamEvent } from './csdm/competitions.mjs';
@@ -167,7 +167,7 @@ $('run').addEventListener('click', async () => {
   try {
     const pages = await pageItemsFromFile(file);
     const profile = catalogue && $('competition').value ? catalogue.get($('competition').value) : null;
-    const doc = extractDocument(pages, { teamEvent: isTeamEvent(profile) });
+    const doc = readSchedule(pages, { teamEvent: isTeamEvent(profile) });
 
     // The roster inside the schedule first, then any the operator declared
     // belongs with it. References are only comparable inside one competition,
@@ -196,7 +196,7 @@ $('run').addEventListener('click', async () => {
     const c = doc.coverage;
     $('coverage').textContent =
       `${c.observed} text items seen · ${c.emitted} read · ${c.ignored} recognised and set aside · ${c.unresolved} not read. `
-      + `Roster entries: ${roster.entries.size}.`;
+      + `Roster entries: ${roster.entries.size}. Read as the ${doc.form === 'row' ? 'row-per-official table' : 'session grid'}.`;
 
     const issues = [...doc.issues, ...linked.issues, ...conflicts];
     $('issuesHead').textContent = issues.length ? `Needs a person (${issues.length})` : 'Needs a person — nothing';

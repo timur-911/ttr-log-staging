@@ -96,8 +96,44 @@ const reserveShiftAndTableReserve = [page(1, [
   it('28,4,10', 103, 132), it('24,3', 142, 132), it('11,33', 489, 132)
 ])];
 
+// J. One official per row, the role printed in its own column, the time and
+// table printed once per match on the first of its rows. Carries a printed
+// blank row and, deliberately, one table booked twice at one time — both of
+// which the corpus document for this family also has.
+const rowPerOfficial = [page(1, [
+  it('Umpire Schedule 19.12.2026', 200, 67, 140),
+  it('Time', 52, 107), it('Table', 102, 107), it('ID', 149, 107),
+  it('U', 181, 107, 8), it('Umpire', 200, 107), it('Ass.', 373, 107), it('Match', 492, 107),
+  it('AU', 178, 120, 12),
+
+  it('19:00', 59, 134), it('1', 112, 134, 6), it('13', 148, 134, 10), it('U', 181, 134, 8),
+  it('ALVES Mariana', 200, 134, 70), it('BRA', 373, 134), it('UZB', 496, 134),
+  it('29', 148, 148, 10), it('AU', 178, 148, 12),
+  it('KOWALSKI Piotr', 200, 148, 74), it('POL', 373, 148), it('KAZ', 496, 148),
+
+  it('19:00', 59, 162), it('2', 112, 162, 6), it('15', 148, 162, 10), it('U', 181, 162, 8),
+  it('NAKAMURA Rei', 200, 162, 72), it('JPN', 373, 162), it('QAT', 496, 162),
+  it('30', 148, 176, 10), it('AU', 178, 176, 12),
+  it('SILVA Tomas', 200, 176, 62), it('POR', 373, 176), it('QAT', 496, 176),
+
+  it('x', 69, 190, 5), it('x', 112, 190, 5), it('o', 150, 190, 5), it('U', 181, 190, 8),
+  it('.', 200, 190, 4), it('.', 373, 190, 4),
+  it('o', 150, 203, 5), it('AU', 178, 203, 12), it('.', 200, 203, 4), it('.', 373, 203, 4),
+
+  it('19:30', 59, 217), it('1', 112, 217, 6), it('24', 148, 217, 10), it('U', 181, 217, 8),
+  it('HAIDARI Noor', 200, 217, 68), it('AFG', 373, 217), it('IND', 496, 217),
+  it('16', 148, 231, 10), it('AU', 178, 231, 12),
+  it('OKAFOR Chidi', 200, 231, 66), it('NGR', 373, 231), it('JPN', 496, 231),
+
+  it('19:30', 59, 245), it('1', 112, 245, 6), it('18', 148, 245, 10), it('U', 181, 245, 8),
+  it('BERG Annika', 200, 245, 64), it('SWE', 373, 245), it('TPE', 496, 245),
+  it('32', 148, 259, 10), it('AU', 178, 259, 12),
+  it('MOREAU Luc', 200, 259, 62), it('FRA', 373, 259), it('KOR', 495, 259)
+], 595, 842)];
+
 module.exports = {
   reserveShiftAndTableReserve,
+  rowPerOfficial,
   separatorVariants,
   numericGridRosterRight,
   tieAboveTimeAboveOfficials,

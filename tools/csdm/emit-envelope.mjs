@@ -9,7 +9,7 @@
 // envelope records them as such.
 
 import { pageItems } from './pdf-items.mjs';
-import { extractDocument } from '../../csdm/grid-extract.mjs';
+import { readSchedule } from '../../csdm/read-schedule.mjs';
 import { readRoster, linkAssignments, groupIndex } from '../../csdm/roster-extract.mjs';
 import { buildEnvelope } from '../../csdm/envelope.mjs';
 import { loadCompetitions, isTeamEvent } from '../../csdm/competitions.mjs';
@@ -36,7 +36,7 @@ if (flag('competition') && !chosen) {
 if (args.includes('--list')) { for (const c of catalogue.all) console.log(`${c.key}\t${c.event_type}\t${c.name}`); process.exit(0); }
 
 const pages = await pageItems(schedulePath);
-const extraction = extractDocument(pages, { teamEvent: isTeamEvent(chosen) });
+const extraction = readSchedule(pages, { teamEvent: isTeamEvent(chosen) });
 
 let roster = readRoster(pages);
 const rosterPath = flag('roster');

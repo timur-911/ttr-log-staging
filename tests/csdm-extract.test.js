@@ -272,5 +272,72 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
        c.candidates.flatMap(x => x.fields.officials.value).every(o => o.unresolved === true));
   }
 
+  // --- L. one official per row -------------------------------------------
+  {
+    const rowmod = await import(path.join('file://', __dirname, '../csdm/row-extract.mjs'));
+    const read = await import(path.join('file://', __dirname, '../csdm/read-schedule.mjs'));
+    const env = await import(path.join('file://', __dirname, '../csdm/envelope.mjs'));
+
+    const d = rowmod.readRowSchedule(F.rowPerOfficial);
+    check('L one duty per match, the printed blank not among them', d.blocks.length, 4);
+    check('L the coverage ledger balances',
+          d.coverage.observed, d.coverage.emitted + d.coverage.ignored + d.coverage.unresolved);
+    check('L nothing on the page went unread', d.coverage.unresolved, 0);
+
+    const first = d.blocks[0].assignments[0];
+    check('L the table is read', first.column, 'Table 1');
+    check('L the time is read from the row it is printed on', first.time, '19:00');
+    check('L the references are read', first.officialRefs, [13, 29]);
+    check('L the roles come from the document, not from the order', first.officialRoles, ['U', 'AU']);
+    check('L the officials are named without a roster',
+          first.officials.map(o => `${o.name} ${o.association}`), ['ALVES Mariana BRA', 'KOWALSKI Piotr POL']);
+    check('L the document, not a roster, is the source', first.officials[0].source, 'document');
+    check('L the two sides name the match', first.tie, 'UZB-KAZ');
+
+    const second = d.blocks[1].assignments[0];
+    check('L a match between one association and itself is not collapsed', second.tie, 'QAT-QAT');
+    check('L and keeps its own table', second.column, 'Table 2');
+
+    // The printed blank must not become an assignment of nobody.
+    ok('L no duty is empty of officials', d.blocks.every(b => b.assignments[0].officialRefs.length > 0));
+
+    // Two crews on one table at one time is the document contradicting itself.
+    ok('L a table booked twice at one time is reported',
+       d.issues.some(i => i.code === 'RESOURCE_DOUBLE_BOOKED'));
+    check('L and reported once, not per crew',
+          d.issues.filter(i => i.code === 'RESOURCE_DOUBLE_BOOKED').length, 1);
+
+    // A grid document must not be taken for this form, nor this one for a grid.
+    check('L the router keeps a grid a grid', read.readSchedule(F.numericGridRosterRight).form, 'grid');
+    check('L the router recognises the row form', read.readSchedule(F.rowPerOfficial).form, 'row');
+    check('L and reads the same duties through the router',
+          read.readSchedule(F.rowPerOfficial).blocks.length, d.blocks.length);
+
+    // A roster read from these very rows must not overwrite what they state.
+    // Read as a roster, a row-per-official page yields the role glued to the
+    // name, and letting that win replaced every assistant's name with "AU ...".
+    {
+      const sameRows = roster.readRoster(F.rowPerOfficial);
+      const again = rowmod.readRowSchedule(F.rowPerOfficial);
+      const link = roster.linkAssignments(again.blocks, sameRows);
+      check('L the stated name survives a roster read from the same rows',
+            again.blocks[0].assignments[0].officials[0].name, 'ALVES Mariana');
+      check('L and the stated officials are counted as stated, not resolved', link.resolved, 0);
+      ok('L with some officials stated by the document itself', link.stated > 0);
+    }
+
+    // The same envelope builder serves both forms.
+    const e = env.buildEnvelope({
+      extraction: d, competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'd'.repeat(64), sourceType: 'OFFICIAL_ASSIGNMENTS' }
+    });
+    check('L every duty becomes a candidate', e.candidates.length, 4);
+    check('L the name reaches the envelope', e.candidates[0].fields.officials.value[0].raw_name, 'ALVES Mariana');
+    check('L the role reaches the envelope', e.candidates[0].fields.officials.value[1].role_code, 'AU');
+    check('L the match reaches the envelope', e.candidates[0].fields.match_identity.value.tie, 'UZB-KAZ');
+    ok('L a named official is not marked unresolved',
+       e.candidates[0].fields.officials.value.every(o => o.unresolved === undefined));
+  }
+
   console.log(`${n} CSDM extraction assertions passed`);
 })().catch(e => { console.error(e); process.exit(1); });
