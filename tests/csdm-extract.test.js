@@ -339,5 +339,46 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
        e.candidates[0].fields.officials.value.every(o => o.unresolved === undefined));
   }
 
+  // --- M. tables headed by the bare number, matches printed above ---------
+  {
+    const d = grid.extractDocument(F.numberedColumnsWithMatchups);
+    const cols = d.pages[0].columns.map(c => c.label);
+    check('M the bare numbers become the playing tables',
+          cols.filter(l => l.startsWith('Table')), ['Table 1', 'Table 2', 'Table 3']);
+    check('M a heading printed as two words is one column', cols.includes('Racket Control'), true);
+    check('M and so is the other one', cols.includes('FoP Rev.'), true);
+    check('M six columns, not nine', cols.length, 6);
+
+    const kinds = Object.fromEntries(d.pages[0].columns.map(c => [c.label, c.kind === 'duty' ? c.dutyKind : c.kind]));
+    check('M the call area is named', kinds['CA'], 'call_area');
+    check('M racket control is named', kinds['Racket Control'], 'racket_control');
+    check('M "Rev." is not guessed at', kinds['FoP Rev.'], null);
+    ok('M and the unguessed column is reported',
+       d.issues.some(i => i.code === 'DUTY_COLUMN_NOT_CLASSIFIED' && /FoP Rev\./.test(i.message)));
+
+    const tables = d.blocks.flatMap(b => b.assignments).filter(a => a.kind === 'resource');
+    check('M three tables staffed', tables.length, 3);
+    check('M the officials a row below the time still belong to it',
+          tables.map(a => a.time), ['11:00', '11:00', '11:00']);
+    check('M and the time is known to have come from a neighbouring row',
+          [...new Set(tables.map(a => a.timeSource))], ['carried']);
+    check('M the crews are read', tables.map(a => a.officialRefs.join(',')), ['16,13', '2,5', '12,14']);
+
+    // The match overflows its column at both ends; both ends must survive.
+    check('M the match is read whole, first word to last',
+          tables[0].matchup, 'ALVARES Rui - Ana POR vs NDIAYE Awa Sow SEN');
+    check('M and so is the one whose last word sits past the next column edge',
+          tables[2].matchup, 'OKONKWO Chidi NGR vs HAN Soo - Jin KOR');
+    check('M each table gets its own match',
+          new Set(tables.map(a => a.matchup)).size, 3);
+
+    // A roster below the grid, with reference numbers inside a resource column.
+    ok('M no duty is invented from the roster printed below the grid',
+       !d.blocks.some(b => b.assignments.some(a => a.officialRefs.includes(41) || a.officialRefs.includes(42))));
+    check('M the coverage ledger balances',
+          d.coverage.observed, d.coverage.emitted + d.coverage.ignored + d.coverage.unresolved);
+    check('M nothing on the page went unread', d.coverage.unresolved, 0);
+  }
+
   console.log(`${n} CSDM extraction assertions passed`);
 })().catch(e => { console.error(e); process.exit(1); });

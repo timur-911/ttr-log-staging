@@ -131,9 +131,43 @@ const rowPerOfficial = [page(1, [
   it('MOREAU Luc', 200, 259, 62), it('FRA', 373, 259), it('KOR', 495, 259)
 ], 595, 842)];
 
+// K. Playing tables headed by the bare number, duty columns whose headings are
+// printed as two words, the match printed above the session as a run of words
+// wider than its own column, the officials a row below the time, and a roster
+// printed under the grid whose second column of reference numbers falls inside
+// a resource column.
+const numberedColumnsWithMatchups = [page(1, [
+  it('Umpire', 365, 111, 36), it('Schedule', 417, 111, 44),
+  it('DAY', 32, 131, 22), it('4', 54, 131, 5),
+
+  it('Time', 36, 146, 19), it('1', 150, 146, 4), it('2', 347, 146, 4), it('3', 543, 146, 4),
+  it('FoP', 654, 146, 15), it('Rev.', 671, 146, 17), it('CA', 721, 146, 12),
+  it('Racket', 750, 146, 26), it('Control', 778, 146, 28),
+
+  it('ALVARES', 69, 161, 31), it('Rui', 101, 161, 12), it('-', 110, 161, 4), it('Ana', 113, 161, 11),
+  it('POR', 125, 161, 18), it('vs', 143, 161, 8), it('NDIAYE', 154, 161, 28), it('Awa', 182, 161, 18),
+  it('Sow', 203, 161, 16), it('SEN', 221, 161, 18),
+  it('BERG', 284, 161, 22), it('Ida', 309, 161, 9), it('SWE', 318, 161, 18), it('vs', 338, 161, 8),
+  it('MORENO', 348, 161, 33), it('Lucia', 383, 161, 18), it('ESP', 402, 161, 18),
+  it('OKONKWO', 470, 161, 38), it('Chidi', 489, 161, 20), it('NGR', 515, 161, 18), it('vs', 533, 161, 8),
+  it('HAN', 543, 161, 18), it('Soo', 563, 161, 16), it('-', 583, 161, 4), it('Jin', 585, 161, 11),
+  it('KOR', 607, 161, 18),
+
+  it('11:00', 35, 168, 25), it('9', 669, 168, 5), it('7,10,18', 713, 168, 30), it('17,20', 768, 168, 24),
+  it('16,13', 143, 175, 24), it('2,5', 345, 175, 16), it('12,14', 536, 175, 24),
+
+  it('No.', 39, 339, 14), it('Name', 142, 339, 24), it('ASSO', 339, 339, 26),
+  it('No.', 539, 339, 14), it('Name', 660, 339, 24), it('Asso', 717, 339, 22),
+  it('1', 42, 353, 5), it('DEMO', 118, 353, 26), it('Alpha', 136, 353, 24), it('AAA', 341, 353, 20),
+  it('41', 540, 353, 10), it('DEMO', 646, 353, 26), it('Kilo', 671, 353, 18), it('KKK', 718, 353, 20),
+  it('2', 42, 366, 5), it('DEMO', 113, 366, 26), it('Bravo', 164, 366, 24), it('BBB', 343, 366, 20),
+  it('42', 542, 366, 10), it('DEMO', 643, 366, 26), it('Lima', 668, 366, 18), it('LLL', 718, 366, 20)
+], 841.7, 595.4)];
+
 module.exports = {
   reserveShiftAndTableReserve,
   rowPerOfficial,
+  numberedColumnsWithMatchups,
   separatorVariants,
   numericGridRosterRight,
   tieAboveTimeAboveOfficials,

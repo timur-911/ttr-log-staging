@@ -11,8 +11,19 @@
 const RE = {
   table:    /^(?:T|Table)\s?(\d{1,2})$/i,
   // Reserve columns are written in many ways, and one of them names a hall.
-  duty:     /^(?:CA|Call\s*Area|RES|Re\.?|Reserve\s*\d*|R(?:\s*Hall\s*\d+)?)$/i,
+  duty:     /^(?:CA|Call\s*Area|RES|Re\.?|Reserve\s*\d*|R(?:\s*Hall\s*\d+)?|(?:FoP|CA)[\s.]*Rev\.?|FoP|Rev\.?|Review|Umpire\s*Review|Racket\s*Control|RC)$/i,
   callArea: /^(?:CA|Call\s*Area)$/i,
+  racketCtl:/^(?:Racket\s*Control|RC)$/i,
+  // "Rev." is not read as anything. It abbreviates both Review — the duty this
+  // whole application exists for — and Reserve, and the two are opposites here:
+  // a reserve is off the playing area and cannot be the calling official of a
+  // review. One corpus document heads a single-official column "FoP Rev." and
+  // another "CA.Rev.", which fits either reading. Guessing would put the wrong
+  // people on the duty that matters most, so the column is carried with its
+  // printed heading and no claimed meaning until a referee settles it.
+  dutyUnclear: /^(?:(?:FoP|CA)[\s.]*Rev\.?|FoP|Rev\.?|Review|Umpire\s*Review)$/i,
+  // Some issuers head the playing tables with the bare number alone.
+  bareResource: /^(\d{1,2})$/,
   hallRes:  /^R\s*Hall\s*(\d+)$/i,
   timeCol:  /^(?:Start(?:\s*Time)?|End(?:\s*Time)?|Time)$/i,
   time:     /^(\d{1,2}):(\d{2})$/,
@@ -29,7 +40,9 @@ const RE = {
   name:     /[A-Za-z]{3,}/,
   matchup:  /\svs\.?\s/i,
   assoc:    /^[A-Z]{3}$/,
-  rosterRow:/^(\d{1,3})$/
+  rosterRow:/^(\d{1,3})$/,
+  // The heading of a roster printed below the grid rather than beside it.
+  rosterHead:/^(?:No\.?|#|Num|Name|Names|Official|Officials|Ass\.?|Asso\.?|Assoc\.?|ASSO|Association|Nat\.?|Nation)$/i
 };
 
 // Order inside a cell carries the roles: umpire, assistant umpire, and — in
@@ -61,19 +74,57 @@ export function groupRows(items, tol = 3) {
   return out;
 }
 
+// A heading printed as two words arrives as two items — "Racket" and "Control",
+// "FoP" and "Rev." — because pdf.js breaks a text run wherever the writer did.
+// Items that all but touch are one heading; a real gap between columns is an
+// order of magnitude wider, so the threshold does not need to be clever.
+export function joinHeadingWords(items, maxGap = 6) {
+  const sorted = [...items].sort((a, b) => a.x - b.x);
+  const out = [];
+  for (const it of sorted) {
+    const last = out[out.length - 1];
+    if (last && it.x - (last.x + last.w) <= maxGap && it.x >= last.x) {
+      last.text += ' ' + it.text;
+      last.w = it.x + it.w - last.x;
+    } else out.push({ ...it });
+  }
+  return out;
+}
+
 // The header row is the one naming the most resources. Ties go to the upper row,
 // because a document repeating its header on continuation pages should anchor on
 // the first occurrence.
 export function findHeader(rows) {
   let best = null;
   rows.forEach((row, index) => {
-    const tables = row.items.filter(i => RE.table.test(i.text));
-    const others = row.items.filter(i => RE.duty.test(i.text) || RE.timeCol.test(i.text));
+    const items = joinHeadingWords(row.items);
+    const tables = items.filter(i => RE.table.test(i.text));
+    const others = items.filter(i => RE.duty.test(i.text) || RE.timeCol.test(i.text));
+
+    // Some issuers head the playing tables with the bare number. A bare number
+    // is also the commonest thing in the body of these documents, so this is
+    // read only where the word "Table" appears nowhere in the row, a time
+    // heading stands to the left of the numbers, and the numbers ascend. Those
+    // three together are a header; any one of them alone is data.
+    let numbered = [];
+    if (tables.length === 0) {
+      const timeCol = items.find(i => RE.timeCol.test(i.text));
+      if (timeCol) {
+        const nums = items.filter(i => RE.bareResource.test(i.text) && i.x > timeCol.x);
+        const ascends = nums.every((it, k) => k === 0 || Number(it.text) > Number(nums[k - 1].text));
+        // One numbered column is a real layout — a single-table final — provided
+        // the row also names a duty column, which a row of data never does.
+        const duties = items.filter(i => RE.duty.test(i.text));
+        if (ascends && (nums.length >= 2 || (nums.length === 1 && duties.length >= 1))) numbered = nums;
+      }
+    }
+
+    const resources = tables.length ? tables : numbered;
     // One resource column is a real layout (a single-table final), provided the
     // row also names a time or duty column and is therefore a header, not data.
-    const isHeader = tables.length >= 2 || (tables.length === 1 && others.length >= 1);
-    if (isHeader && (!best || tables.length > best.tables.length)) {
-      best = { index, row, tables };
+    const isHeader = resources.length >= 2 || (resources.length === 1 && others.length >= 1);
+    if (isHeader && (!best || resources.length > best.tables.length)) {
+      best = { index, row: { ...row, items }, tables: resources, numbered: numbered.length > 0 };
     }
   });
   return best;
@@ -100,7 +151,7 @@ export function mergeHeaderRows(rows, headerIndex, window = 40) {
     }
   }
   items.sort((a, b) => a.x - b.x);
-  return { y: header.y, items };
+  return { y: header.y, items: joinHeadingWords(items) };
 }
 
 export function columnsFrom(header) {
@@ -112,13 +163,22 @@ export function columnsFrom(header) {
   for (const item of header.row.items) {
     if (RE.table.test(item.text)) {
       cols.push({ kind: 'resource', label: item.text, number: Number(item.text.match(RE.table)[1]), x: item.x });
+    } else if (header.numbered && RE.bareResource.test(item.text)) {
+      // The document heads the column with the number alone. The number is the
+      // identity; the label is written out so that one table reads the same
+      // whichever document it came from.
+      const number = Number(item.text);
+      cols.push({ kind: 'resource', label: `Table ${number}`, number, x: item.x });
     } else if (RE.duty.test(item.text)) {
       const hall = item.text.match(RE.hallRes);
       cols.push({
         kind: 'duty',
         // A reserve column is a standby shift for the session, not a crew bound
         // to one table: its officials hold no umpire or assistant role.
-        dutyKind: RE.callArea.test(item.text) ? 'call_area' : 'reserve_shift',
+        dutyKind: RE.callArea.test(item.text) ? 'call_area'
+                : RE.racketCtl.test(item.text) ? 'racket_control'
+                : RE.dutyUnclear.test(item.text) ? null
+                : 'reserve_shift',
         scope: hall ? `hall ${hall[1]}` : null,
         label: item.text, x: item.x });
     } else if (RE.timeCol.test(item.text)) {
@@ -227,7 +287,7 @@ export function extractPage(page, options = {}) {
              coverage: { observed: page.items.length, emitted: 0, ignored: 0, unresolved: page.items.length },
              issues: [{ code: 'NO_HEADER_ROW', message: 'no row names a resource column' }] };
   }
-  const merged = { index: header.index, row: mergeHeaderRows(rows, header.index), tables: header.tables };
+  const merged = { index: header.index, row: mergeHeaderRows(rows, header.index), tables: header.tables, numbered: header.numbered };
   const { grid, panels } = columnsFrom(merged);
   return extractWithColumns(page, rows, header.index, grid, false, header.row.y, panels, options.namesAsOfficials === true, options.teamEvent ?? null);
 }
@@ -251,6 +311,16 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
   }
   const coverage = { observed: 0, emitted: 0, ignored: 0, unresolved: 0 };
   const issues = carried ? [{ code: 'HEADER_CARRIED_FORWARD', message: 'continuation page uses the previous page columns' }] : [];
+  // A duty column whose heading could mean either the review official or a
+  // reserve is reported so that a person decides. The officials in it are still
+  // read and still carried — what is withheld is only the claim about what they
+  // were doing.
+  for (const c of grid) {
+    if (c.kind === 'duty' && c.dutyKind === null) {
+      issues.push({ code: 'DUTY_COLUMN_NOT_CLASSIFIED',
+                    message: `the column headed "${c.label}" names a duty this reader will not guess at: "Rev." abbreviates both review and reserve` });
+    }
+  }
   const gridLeft = grid.length ? grid[0].left : Infinity;
   const pending = new Map();          // column label -> { round, tie, matchup }
   const lastTime = new Map();         // panel index -> last time seen
@@ -259,10 +329,74 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
   let lastEmitRow = -99;              // row index that opened the current block
   const roster = [];
 
+  // A roster is sometimes printed below the grid instead of beside it, and its
+  // own columns of reference numbers can fall inside a resource column. Read on
+  // past its heading and a list of officials becomes a list of assignments: one
+  // corpus document invented twelve duties on table 3 that way. The grid ends
+  // where the roster begins, because no schedule resumes below its own roster.
+  let rosterStart = rows.length;
   for (let i = headerIndex + 1; i < rows.length; i++) {
+    const heads = rows[i].items.filter(it => RE.rosterHead.test(it.text));
+    const data = rows[i].items.some(it => RE.officials.test(it.text) || RE.time.test(it.text));
+    if (heads.length >= 2 && !data) { rosterStart = i; break; }
+  }
+  for (let i = rosterStart; i < rows.length; i++) {
+    for (const it of rows[i].items) {
+      coverage.observed++; coverage.ignored++;
+      roster.push({ text: it.text, x: it.x, y: it.y });
+    }
+  }
+
+  for (let i = headerIndex + 1; i < rosterStart; i++) {
     const row = rows[i];
     const cells = [];
     const rowTime = new Map();        // panel index -> time stated on this row
+
+    // An identity row: it names the matches that the session below it plays,
+    // and nothing else. "CHANG Yu-An TPE vs WONG Chun Ting HKG" arrives as a
+    // dozen items, one word apiece, because the writer broke the text run, and
+    // the run is wider than the column it is centred on — the first and last
+    // words fall outside its edges. Read by those edges, the match came out
+    // beheaded. On a row like this the words belong to the nearest column
+    // centre, and each column's words are one statement.
+    const rowText = row.items.map(i => i.text).join(' ');
+    const identityRow = RE.matchup.test(rowText)
+      && !row.items.some(i => RE.officials.test(i.text) || RE.time.test(i.text));
+    if (identityRow && grid.length) {
+      coverage.observed += row.items.length;
+      // The words of one cell run together; the gap to the next cell is several
+      // times a word space. Cutting the row at the wide gaps recovers each cell
+      // whole, which matching against the column edges could not do — the text
+      // overflows them at both ends — and nearest-centre could not either, since
+      // the overflow reaches past the midpoint to the neighbouring column.
+      const runs = joinHeadingWords(row.items, 24);
+      const groups = new Map();
+      for (const run of runs) {
+        const middle = run.x + run.w / 2;
+        let nearest = grid[0];
+        for (const c of grid) if (Math.abs(middle - c.x) < Math.abs(middle - nearest.x)) nearest = c;
+        if (!groups.has(nearest.id)) groups.set(nearest.id, { col: nearest, items: [], words: 0 });
+        groups.get(nearest.id).items.push(run);
+        groups.get(nearest.id).words += run.text.split(' ').length;
+      }
+      for (const { col, items, words } of groups.values()) {
+        const text = items.map(i => i.text).join(' ').replace(/\s+/g, ' ').trim();
+        const info = classify(text);
+        if (info.type !== 'matchup' && info.type !== 'tie' && info.type !== 'round') {
+          coverage.ignored += words;
+          continue;
+        }
+        const first = items[0], last = items[items.length - 1];
+        const where = { page: page.page, bbox: [first.x, first.y, last.x + last.w, last.y + last.h] };
+        const p = pending.get(col.id) || {};
+        if (info.type === 'matchup') { p.matchup = info.value; p.matchupLocator = where; }
+        else if (info.type === 'tie') { p.tie = info.value; p.tieLocator = where; }
+        else { p.round = info.value; p.roundLocator = where; }
+        pending.set(col.id, p);
+        coverage.emitted += words;
+      }
+      continue;
+    }
 
     for (const item of row.items) {
       coverage.observed++;
