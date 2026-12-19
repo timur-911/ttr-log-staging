@@ -79,7 +79,15 @@ const namesInCells = [page(1, [
   it('DEMO Hotel', 143, 262, 70)
 ])];
 
+// G. The same duty written with each separator in use; order carries the roles.
+const separatorVariants = [page(1, [
+  it('Start', 169, 100), it('T1', 220, 100), it('T2', 263, 100), it('T3', 305, 100), it('T4', 348, 100),
+  it('10:30', 167, 112), it('8,7', 219, 112), it('8+7', 263, 112), it('8-7', 305, 112), it('8/7', 348, 112),
+  it('11:05', 167, 126), it('28,4,10', 219, 126)
+])];
+
 module.exports = {
+  separatorVariants,
   numericGridRosterRight,
   tieAboveTimeAboveOfficials,
   sideBySidePanels,

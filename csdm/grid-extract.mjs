@@ -13,7 +13,9 @@ const RE = {
   duty:     /^(?:CA|Call\s*Area|RES|Re\.?|Reserve\s*\d*|R)$/i,
   timeCol:  /^(?:Start(?:\s*Time)?|End(?:\s*Time)?|Time)$/i,
   time:     /^(\d{1,2}):(\d{2})$/,
-  officials:/^\d{1,3}(?:\s*[,+]\s*\d{1,3})*$/,
+  // Issuers separate the officials of one duty with a comma, a plus, a hyphen
+  // or a slash. Order carries the roles: first the umpire, then the assistant.
+  officials:/^\d{1,3}(?:\s*[,+\-\/]\s*\d{1,3})*$/,
   tie:      /^[A-Z]{3}\s?-\s?[A-Z]{3}$/,
   round:    /^(?:MS|WS|MD|WD|XD|BS|GS|BD|GD|XT|MT|WT|U\d{2})\s*(?:R\s?\d{1,3}|QF|SF|Q-?F|S-?F|F|Final|Round|Rd|KO(?:\s?\d{1,2}\s?-\s?\d{1,2})?|Prog(?:\s?KO)?|Stg\s?\d*|Stage\s?\d*|Group\s?[A-Z]?|1\/\d+|\(\d+\/\d+\))$/i,
   stageOnly:/^(?:R\s?\d{1,3}|QF|SF|Q-?F|S-?F|Final|KO\s?\d{1,2}\s?-\s?\d{1,2}|\(\d+\/\d+\))$/i,
@@ -26,6 +28,18 @@ const RE = {
   assoc:    /^[A-Z]{3}$/,
   rosterRow:/^(\d{1,3})$/
 };
+
+// Order inside a cell carries the roles: umpire, assistant umpire, and — in
+// team ties only — a reserve held for that particular table.
+export const ROLE_BY_POSITION = ['U', 'AU', 'RES'];
+
+// In a team tie a crew of three rotates between individual matches, reserve to
+// assistant to umpire and back. What the document states is the crew and its
+// starting order; which role each official holds in a given individual match
+// follows from the rotation and is the application's to derive, not the
+// extractor's to assert. A reserve is not on the playing area, so a reserve
+// cannot be the calling official of a review.
+export const TEAM_TIE_CREW_ROTATION = 'RES->AU->U->RES';
 
 export function groupRows(items, tol = 3) {
   const sorted = [...items].sort((a, b) => a.y - b.y || a.x - b.x);
@@ -140,7 +154,7 @@ function looksLikeContinuation(rows, grid) {
 
 function classify(text) {
   if (RE.officials.test(text)) {
-    return { type: 'officials', numbers: text.split(/[,+]/).map(s => Number(s.trim())).filter(n => Number.isFinite(n)) };
+    return { type: 'officials', numbers: text.split(/[,+\-\/]/).map(s => Number(s.trim())).filter(n => Number.isFinite(n)) };
   }
   if (RE.tie.test(text))       return { type: 'tie', value: text.replace(/\s/g, '') };
   if (RE.round.test(text))     return { type: 'round', value: text.replace(/\s+/g, ' ') };
@@ -256,9 +270,12 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
         continue;
       }
       const p = pending.get(c.col.id) || {};
-      if (c.info.type === 'tie')     p.tie = c.info.value;
-      if (c.info.type === 'round')   p.round = c.info.value;
-      if (c.info.type === 'matchup') p.matchup = c.info.value;
+      // The envelope demands evidence for every asserted field, so where the
+      // match identity was read is kept alongside what it said.
+      const where = { page: page.page, bbox: [c.item.x, c.item.y, c.item.x + c.item.w, c.item.y + c.item.h] };
+      if (c.info.type === 'tie')     { p.tie = c.info.value; p.tieLocator = where; }
+      if (c.info.type === 'round')   { p.round = c.info.value; p.roundLocator = where; }
+      if (c.info.type === 'matchup') { p.matchup = c.info.value; p.matchupLocator = where; }
       if (c.info.type === 'time' && !rowTime.has(c.col.panel || 0)) rowTime.set(c.col.panel || 0, c.info.value);
       pending.set(c.col.id, p);
       coverage.emitted++;
@@ -315,13 +332,30 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
         kind: c.col.kind,                        // resource or duty
         resourceNumber: c.col.number ?? null,
         officialRefs: c.info.numbers || [],
+        // Position inside the cell is the role: first the umpire, then the
+        // assistant. A third entry has no documented meaning, so it is left
+        // without a role rather than guessed at.
+        officialRoles: (c.info.numbers || []).map((_, k) => ROLE_BY_POSITION[k] ?? null),
+        // A crew of three only rotates in a team tie, and a tie is what the
+        // document shows above the cell. Three officials without one is
+        // reported rather than assumed.
+        crewRotation: (c.info.numbers || []).length === 3 && p.tie ? TEAM_TIE_CREW_ROTATION : null,
         officialGroup: c.info.type === 'group' ? c.info.value : null,
         officialNames: c.info.type === 'name' ? [c.info.value] : null,
         round: p.round ?? null,
         tie: p.tie ?? null,
         matchup: p.matchup ?? null,
+        identityLocator: p.tieLocator || p.matchupLocator || p.roundLocator || null,
         locator: { page: page.page, bbox: [c.item.x, c.item.y, c.item.x + c.item.w, c.item.y + c.item.h] }
       });
+      if ((c.info.numbers || []).length === 3 && !p.tie) {
+        issues.push({ code: 'THREE_OFFICIALS_WITHOUT_TEAM_TIE',
+                      message: `${c.col.label}: a crew of three implies a team tie, which this cell does not state` });
+      }
+      if ((c.info.numbers || []).length > 3) {
+        issues.push({ code: 'CREW_LARGER_THAN_THREE',
+                      message: `${c.col.label}: ${c.info.numbers.length} officials in one cell, no role convention covers this` });
+      }
       coverage.emitted++;
       pending.delete(c.col.id);
     }

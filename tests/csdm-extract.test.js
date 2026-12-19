@@ -30,6 +30,8 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     check('A paired officials in one cell', first.assignments[0].officialRefs, [8, 7]);
     check('A single official', first.assignments[1].officialRefs, [12]);
     check('A duty column is not a resource', first.assignments[3].kind, 'duty');
+    check('A a crew of two carries no rotation', first.assignments[0].crewRotation, null);
+    check('A a crew of two has no reserve', first.assignments[0].officialRoles, ['U', 'AU']);
     check('A resource number', first.assignments[0].resourceNumber, 1);
     check('A nothing unread', d.coverage.unresolved, 0);
 
@@ -56,6 +58,11 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     check('B tie of the first column', b.assignments[0].tie, 'AAA-BBB');
     check('B tie of the second column', b.assignments[1].tie, 'CCC-DDD');
     check('B three officials in one cell', b.assignments[0].officialRefs, [28, 4, 10]);
+    check('B a crew of three in a team tie rotates', b.assignments[0].crewRotation, 'RES->AU->U->RES');
+    check('B the second crew of three rotates too', b.assignments[1].crewRotation, 'RES->AU->U->RES');
+    check('B reserve role on a real tie', b.assignments[0].officialRoles, ['U', 'AU', 'RES']);
+    ok('B no rotation issue is raised when the tie is stated',
+       !d.issues.some(x => x.code === 'THREE_OFFICIALS_WITHOUT_TEAM_TIE'));
   }
 
   // --- C. two grids side by side must not leak into each other -----------
@@ -115,6 +122,60 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     check('F a distant row starts a new block', second.officialNames, ['DEMO Golf', 'DEMO Hotel']);
     ok('F the roster beside the grid is not read as an assignment',
        !d.blocks.some(b => b.assignments.some(a => (a.officialNames || []).includes('AAA'))));
+  }
+
+  // --- G. the interchange envelope ---------------------------------------
+  {
+    const env = await import(path.join('file://', __dirname, '../csdm/envelope.mjs'));
+    const d = grid.extractDocument(F.tieAboveTimeAboveOfficials);
+    const e = env.buildEnvelope({
+      extraction: d, competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'a'.repeat(64), sourceType: 'COMBINED_SCHEDULE' }
+    });
+    check('G schema version', e.schema_version, '1.0');
+    check('G candidates', e.candidates.length, 2);
+    check('G entity kind is within the declared scope', e.declared_scope.entity_kinds, ['assignment']);
+    check('G coverage adds up', e.coverage.observed, e.coverage.emitted + e.coverage.ignored + e.coverage.unresolved);
+    for (const c of e.candidates) {
+      check(`G evidence matches the asserted fields of ${c.candidate_id}`,
+            Object.keys(c.evidence).sort(), ['identity', ...Object.keys(c.fields)].sort());
+      ok(`G every locator names a declared source in ${c.candidate_id}`,
+         Object.values(c.evidence).every(ls => ls.every(l => l.document === 'doc1')));
+    }
+    ok('G carries no actor', !('actor_id' in e));
+    ok('G carries no approval', e.candidates.every(c => !('approval_id' in c)));
+
+    let refused = false;
+    try { env.buildEnvelope({ extraction: d, competitionId: 'synthetic', sourceDocument: { sha256: 'a'.repeat(64) } }); }
+    catch { refused = true; }
+    ok('G refuses to invent a scope the operator did not declare', refused);
+  }
+
+  // --- H. separators and the roles the order carries ---------------------
+  {
+    const d = grid.extractDocument(F.separatorVariants);
+    const first = d.blocks[0].assignments;
+    check('H every separator read', first.length, 4);
+    for (const a of first) {
+      check(`H ${a.column} officials`, a.officialRefs, [8, 7]);
+      check(`H ${a.column} umpire first, assistant second`, a.officialRoles, ['U', 'AU']);
+    }
+    const third = d.blocks[1].assignments[0];
+    check('H three officials in one cell', third.officialRefs, [28, 4, 10]);
+    check('H the third official is the reserve', third.officialRoles, ['U', 'AU', 'RES']);
+    check('H no rotation is claimed without a team tie', third.crewRotation, null);
+    ok('H three officials without a tie are reported',
+       d.issues.some(x => x.code === 'THREE_OFFICIALS_WITHOUT_TEAM_TIE'));
+
+    const env = await import(path.join('file://', __dirname, '../csdm/envelope.mjs'));
+    const e = env.buildEnvelope({
+      extraction: d, competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'b'.repeat(64) }
+    });
+    const value = e.candidates[0].fields.officials.value;
+    check('H role reaches the envelope', value.map(o => o.role_code), ['U', 'AU']);
+    const triple = e.candidates.find(c => c.fields.officials.value.length === 3).fields.officials.value;
+    check('H reserve reaches the envelope', triple[2].role_code, 'RES');
   }
 
   console.log(`${n} CSDM extraction assertions passed`);
