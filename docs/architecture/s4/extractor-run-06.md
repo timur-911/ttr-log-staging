@@ -53,3 +53,21 @@ The fixture for this family carries invented players and officials and the real 
 ## What is left
 
 Three documents still yield nothing, and all three are rosters rather than schedules — two group lists and one duty roster. They are not unread so much as not schedules; whether they should emit roster entries instead of assignments is a question for S3, since the envelope's entity kinds do not include officials.
+
+## Addendum — what "Rev." turned out to be
+
+The owner settled it: in these documents `Rev.` is a misprint of `Res.`, for Reserve. His reasoning is the part worth keeping — *that competition had no Table Tennis Review and could not have had any*, so a review column cannot be what the heading names.
+
+That reasoning generalises; the conclusion does not. At a competition that does use review, the same abbreviation may well mean exactly what it says, and reading it as a reserve there would put officials who stand off the playing area onto the duty of calling a review. So what the reader now consults is not the heading but the competition: `video_review` in the curated catalogue, stated per entry, `null` where nobody has said.
+
+Three readings follow, and each is tested:
+
+* **The competition used no review.** `Rev.` can only be the misprint, so the column is a reserve shift, and its prefix says where that shift stands — `FoP Rev.` at the field of play, `CA.Rev.` at the call area. Nothing is reported, because nothing is in doubt.
+* **The competition used review.** The abbreviation fits both meanings, so no duty is claimed and `DUTY_COLUMN_NOT_CLASSIFIED` names the heading.
+* **No competition declared.** The same, with the message saying why: nobody has stated whether this event had review.
+
+Written out in full, `Review` is nobody's misprint and is read as the review duty. At a competition declared to have used none, that is the document and the operator disagreeing, and `REVIEW_COLUMN_AT_EVENT_WITHOUT_REVIEW` reports it rather than either side winning quietly. In every one of these cases the officials in the column are read and carried; only the claim about what they were doing is withheld.
+
+The catalogue's four entries carry `video_review: null` until someone fills them in. Nothing resolves itself.
+
+165 assertions in the CSDM suite, 571 across staging.

@@ -14,14 +14,17 @@ const RE = {
   duty:     /^(?:CA|Call\s*Area|RES|Re\.?|Reserve\s*\d*|R(?:\s*Hall\s*\d+)?|(?:FoP|CA)[\s.]*Rev\.?|FoP|Rev\.?|Review|Umpire\s*Review|Racket\s*Control|RC)$/i,
   callArea: /^(?:CA|Call\s*Area)$/i,
   racketCtl:/^(?:Racket\s*Control|RC)$/i,
-  // "Rev." is not read as anything. It abbreviates both Review — the duty this
-  // whole application exists for — and Reserve, and the two are opposites here:
-  // a reserve is off the playing area and cannot be the calling official of a
-  // review. One corpus document heads a single-official column "FoP Rev." and
-  // another "CA.Rev.", which fits either reading. Guessing would put the wrong
-  // people on the duty that matters most, so the column is carried with its
-  // printed heading and no claimed meaning until a referee settles it.
-  dutyUnclear: /^(?:(?:FoP|CA)[\s.]*Rev\.?|FoP|Rev\.?|Review|Umpire\s*Review)$/i,
+  // "Rev." abbreviates Review — the duty this whole application exists for —
+  // and is also a common misprint of "Res." for Reserve. The two are opposites
+  // here: a reserve stands off the playing area and cannot be the calling
+  // official of a review. The abbreviation alone cannot say which, so what
+  // settles it is whether the competition had review at all; until someone
+  // states that, the column is carried with its printed heading and no claimed
+  // meaning. Spelled out in full, "Review" is nobody's misprint and is read as
+  // what it says.
+  reviewShort: /^(?:(FoP|CA)[\s.]*)?Rev\.?$/i,
+  reviewFull:  /^(?:Umpire\s*)?Review$/i,
+  fieldOfPlay: /^FoP$/i,
   // Some issuers head the playing tables with the bare number alone.
   bareResource: /^(\d{1,2})$/,
   hallRes:  /^R\s*Hall\s*(\d+)$/i,
@@ -154,7 +157,11 @@ export function mergeHeaderRows(rows, headerIndex, window = 40) {
   return { y: header.y, items: joinHeadingWords(items) };
 }
 
-export function columnsFrom(header) {
+export function columnsFrom(header, options = {}) {
+  // Whether the competition used video review: true, false, or null for "nobody
+  // has said". The operator states it by choosing the competition.
+  const videoReview = options.videoReview ?? null;
+  const unclassified = [];
   const cols = [];
   // Every item of the header row bounds the grid, including the ones this
   // module does not name — a roster's "Names" or "ASS" heading keeps the last
@@ -171,15 +178,32 @@ export function columnsFrom(header) {
       cols.push({ kind: 'resource', label: `Table ${number}`, number, x: item.x });
     } else if (RE.duty.test(item.text)) {
       const hall = item.text.match(RE.hallRes);
+      const short = item.text.match(RE.reviewShort);
+      let dutyKind, scope = hall ? `hall ${hall[1]}` : null, note = null;
+      if (RE.callArea.test(item.text)) dutyKind = 'call_area';
+      else if (RE.racketCtl.test(item.text)) dutyKind = 'racket_control';
+      else if (RE.fieldOfPlay.test(item.text)) { dutyKind = null; note = 'unclear'; }
+      else if (RE.reviewFull.test(item.text)) {
+        // Written out in full it is not a misprint of anything.
+        if (videoReview === false) { dutyKind = null; note = 'contradiction'; }
+        else dutyKind = 'review';
+      } else if (short) {
+        if (videoReview === false) {
+          // The competition had no review, so the heading is the misprint of
+          // "Res." it looks like, and the prefix says where the shift stands.
+          dutyKind = 'reserve_shift';
+          const where = (short[1] || '').toUpperCase();
+          if (where === 'FOP') scope = 'field of play';
+          else if (where === 'CA') scope = 'call area';
+        } else { dutyKind = null; note = 'unclear'; }
+      } else dutyKind = 'reserve_shift';
+      if (note) unclassified.push({ label: item.text, why: note });
       cols.push({
         kind: 'duty',
         // A reserve column is a standby shift for the session, not a crew bound
         // to one table: its officials hold no umpire or assistant role.
-        dutyKind: RE.callArea.test(item.text) ? 'call_area'
-                : RE.racketCtl.test(item.text) ? 'racket_control'
-                : RE.dutyUnclear.test(item.text) ? null
-                : 'reserve_shift',
-        scope: hall ? `hall ${hall[1]}` : null,
+        dutyKind,
+        scope,
         label: item.text, x: item.x });
     } else if (RE.timeCol.test(item.text)) {
       cols.push({ kind: 'time', label: item.text, x: item.x });
@@ -211,7 +235,7 @@ export function columnsFrom(header) {
     c.right = next && next.panel === c.panel ? (c.x + next.x) / 2
             : (rightAnchor !== undefined ? (c.x + rightAnchor) / 2 : c.x + 60);
   });
-  return { all: cols, grid, panels: panelsOf(grid), gridLeft: grid.length ? grid[0].left : Infinity };
+  return { all: cols, grid, panels: panelsOf(grid), unclassified, gridLeft: grid.length ? grid[0].left : Infinity };
 }
 
 // Each panel owns a left gutter, where its session times are printed, and the
@@ -280,7 +304,7 @@ export function extractPage(page, options = {}) {
   // A continuation page repeats the grid without repeating its header; the
   // columns of the page before it are carried forward rather than guessed.
   if (!header && options.carriedColumns && options.carriedColumns.length && looksLikeContinuation(rows, options.carriedColumns)) {
-    return extractWithColumns(page, rows, -1, options.carriedColumns, true, null, null, options.namesAsOfficials === true, options.teamEvent ?? null);
+    return extractWithColumns(page, rows, -1, options.carriedColumns, true, null, null, options.namesAsOfficials === true, options.teamEvent ?? null, options.videoReview ?? null);
   }
   if (!header) {
     return { page: page.page, header: null, columns: [], blocks: [], roster: [],
@@ -288,11 +312,11 @@ export function extractPage(page, options = {}) {
              issues: [{ code: 'NO_HEADER_ROW', message: 'no row names a resource column' }] };
   }
   const merged = { index: header.index, row: mergeHeaderRows(rows, header.index), tables: header.tables, numbered: header.numbered };
-  const { grid, panels } = columnsFrom(merged);
-  return extractWithColumns(page, rows, header.index, grid, false, header.row.y, panels, options.namesAsOfficials === true, options.teamEvent ?? null);
+  const { grid, panels } = columnsFrom(merged, { videoReview: options.videoReview ?? null });
+  return extractWithColumns(page, rows, header.index, grid, false, header.row.y, panels, options.namesAsOfficials === true, options.teamEvent ?? null, options.videoReview ?? null);
 }
 
-function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = null, panels = null, namesAsOfficials = false, teamEvent = null) {
+function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = null, panels = null, namesAsOfficials = false, teamEvent = null, videoReview = null) {
   if (!panels) panels = panelsOf(grid);
   // The gutter is wherever the session times are actually printed. Some issuers
   // put the time heading on a line of its own, so the header row alone does not
@@ -316,9 +340,17 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
   // read and still carried — what is withheld is only the claim about what they
   // were doing.
   for (const c of grid) {
-    if (c.kind === 'duty' && c.dutyKind === null) {
+    if (c.kind !== 'duty' || c.dutyKind !== null) continue;
+    if (videoReview === false && RE.reviewFull.test(c.label)) {
+      // The document names a review duty at a competition declared to have had
+      // no review. Neither side is overruled quietly.
+      issues.push({ code: 'REVIEW_COLUMN_AT_EVENT_WITHOUT_REVIEW',
+                    message: `the column headed "${c.label}" names a review duty, yet the competition was declared to have used no video review` });
+    } else {
       issues.push({ code: 'DUTY_COLUMN_NOT_CLASSIFIED',
-                    message: `the column headed "${c.label}" names a duty this reader will not guess at: "Rev." abbreviates both review and reserve` });
+                    message: videoReview === true
+                      ? `the column headed "${c.label}" is read as neither review nor reserve: the competition used video review, and the abbreviation fits both`
+                      : `the column headed "${c.label}" is read as neither review nor reserve: no competition has been declared, so whether this event used video review is unknown` });
     }
   }
   const gridLeft = grid.length ? grid[0].left : Infinity;

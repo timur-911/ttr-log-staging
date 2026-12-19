@@ -12,7 +12,7 @@ import { pageItems } from './pdf-items.mjs';
 import { readSchedule } from '../../csdm/read-schedule.mjs';
 import { readRoster, linkAssignments, groupIndex } from '../../csdm/roster-extract.mjs';
 import { buildEnvelope } from '../../csdm/envelope.mjs';
-import { loadCompetitions, isTeamEvent } from '../../csdm/competitions.mjs';
+import { loadCompetitions, isTeamEvent, usesVideoReview } from '../../csdm/competitions.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +36,7 @@ if (flag('competition') && !chosen) {
 if (args.includes('--list')) { for (const c of catalogue.all) console.log(`${c.key}\t${c.event_type}\t${c.name}`); process.exit(0); }
 
 const pages = await pageItems(schedulePath);
-const extraction = readSchedule(pages, { teamEvent: isTeamEvent(chosen) });
+const extraction = readSchedule(pages, { teamEvent: isTeamEvent(chosen), videoReview: usesVideoReview(chosen) });
 
 let roster = readRoster(pages);
 const rosterPath = flag('roster');

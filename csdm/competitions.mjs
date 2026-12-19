@@ -10,8 +10,9 @@
 // the date it was checked, and is reviewed like any other change.
 //
 // What the choice supplies: a stable external key, the competition's name and
-// dates for declaring scope, and the event type — which decides whether a crew
-// of three in a cell is a rotating table reserve or a reserve shift.
+// dates for declaring scope, the event type — which decides whether a crew of
+// three in a cell is a rotating table reserve or a reserve shift — and whether
+// video review was in use, which decides how a column headed "Rev." is read.
 
 export function loadCompetitions(json) {
   const list = (json && json.competitions) || [];
@@ -41,4 +42,16 @@ export function isTeamEvent(profile) {
   if (t === 'TEAM') return true;
   if (t === 'INDIVIDUAL') return false;
   return null;
+}
+
+// Whether Table Tennis Review was in use at this competition. It matters
+// because "Rev." is both the abbreviation of Review and a common misprint of
+// "Res." for Reserve, and the two are opposites: a reserve stands off the
+// playing area and cannot be the calling official of a review. Where the
+// competition had no review at all, a column headed "Rev." cannot be a review
+// column, and the misprint is the only reading left. Where it did, or where
+// nobody has said, the question stays open and is reported.
+export function usesVideoReview(profile) {
+  if (!profile || profile.video_review === undefined || profile.video_review === null) return null;
+  return profile.video_review === true;
 }

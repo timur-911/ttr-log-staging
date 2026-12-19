@@ -103,7 +103,7 @@ import { configureWorker, pageItemsFromFile, sha256Hex } from './csdm/pdf-browse
 import { readSchedule } from './csdm/read-schedule.mjs';
 import { readRoster, linkAssignments, groupIndex } from './csdm/roster-extract.mjs';
 import { buildEnvelope } from './csdm/envelope.mjs';
-import { loadCompetitions, isTeamEvent } from './csdm/competitions.mjs';
+import { loadCompetitions, isTeamEvent, usesVideoReview } from './csdm/competitions.mjs';
 
 const $ = id => document.getElementById(id);
 const status = $('status');
@@ -167,7 +167,7 @@ $('run').addEventListener('click', async () => {
   try {
     const pages = await pageItemsFromFile(file);
     const profile = catalogue && $('competition').value ? catalogue.get($('competition').value) : null;
-    const doc = readSchedule(pages, { teamEvent: isTeamEvent(profile) });
+    const doc = readSchedule(pages, { teamEvent: isTeamEvent(profile), videoReview: usesVideoReview(profile) });
 
     // The roster inside the schedule first, then any the operator declared
     // belongs with it. References are only comparable inside one competition,

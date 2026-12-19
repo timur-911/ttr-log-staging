@@ -356,6 +356,25 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     ok('M and the unguessed column is reported',
        d.issues.some(i => i.code === 'DUTY_COLUMN_NOT_CLASSIFIED' && /FoP Rev\./.test(i.message)));
 
+    // What settles "Rev." is whether the competition had review at all. Said to
+    // have had none, the heading can only be the misprint of "Res." it looks
+    // like; said to have had review, the abbreviation fits both and stays open.
+    {
+      const none = grid.extractDocument(F.numberedColumnsWithMatchups, { videoReview: false });
+      const col = none.pages[0].columns.find(c => c.label === 'FoP Rev.');
+      check('M at a competition without review the heading reads as a reserve shift',
+            col.dutyKind, 'reserve_shift');
+      check('M and the prefix says where that shift stands', col.scope, 'field of play');
+      ok('M with nothing left to report',
+         !none.issues.some(i => i.code === 'DUTY_COLUMN_NOT_CLASSIFIED'));
+
+      const had = grid.extractDocument(F.numberedColumnsWithMatchups, { videoReview: true });
+      check('M at a competition with review the abbreviation still fits both',
+            had.pages[0].columns.find(c => c.label === 'FoP Rev.').dutyKind, null);
+      ok('M and is still reported',
+         had.issues.some(i => i.code === 'DUTY_COLUMN_NOT_CLASSIFIED'));
+    }
+
     const tables = d.blocks.flatMap(b => b.assignments).filter(a => a.kind === 'resource');
     check('M three tables staffed', tables.length, 3);
     check('M the officials a row below the time still belong to it',
@@ -378,6 +397,35 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     check('M the coverage ledger balances',
           d.coverage.observed, d.coverage.emitted + d.coverage.ignored + d.coverage.unresolved);
     check('M nothing on the page went unread', d.coverage.unresolved, 0);
+  }
+
+  // --- N. a review column where there was no review -----------------------
+  // Spelled out in full, "Review" is nobody's misprint. At a competition
+  // declared to have used none, that is the document and the operator
+  // disagreeing, and neither is overruled in silence.
+  {
+    const comp = await import(path.join('file://', __dirname, '../csdm/competitions.mjs'));
+    check('N an unstated flag leaves the question open', comp.usesVideoReview({}), null);
+    check('N and so does a competition nobody chose', comp.usesVideoReview(null), null);
+    check('N a stated flag is read', comp.usesVideoReview({ video_review: false }), false);
+
+    const page = [{ page: 1, width: 800, height: 600, rotate: 0, items: [
+      { text: 'Time', x: 36, y: 100, w: 19, h: 8 }, { text: '1', x: 150, y: 100, w: 4, h: 8 },
+      { text: '2', x: 250, y: 100, w: 4, h: 8 }, { text: 'Review', x: 400, y: 100, w: 34, h: 8 },
+      { text: '10:00', x: 35, y: 112, w: 25, h: 8 },
+      { text: '1,2', x: 148, y: 112, w: 16, h: 8 }, { text: '3,4', x: 248, y: 112, w: 16, h: 8 },
+      { text: '9', x: 404, y: 112, w: 5, h: 8 }
+    ] }];
+    const had = grid.extractDocument(page, { videoReview: true });
+    check('N where review was used, a column headed "Review" is the review duty',
+          had.pages[0].columns.find(c => c.label === 'Review').dutyKind, 'review');
+    const none = grid.extractDocument(page, { videoReview: false });
+    check('N where it was not, no duty is claimed',
+          none.pages[0].columns.find(c => c.label === 'Review').dutyKind, null);
+    ok('N and the disagreement is reported',
+       none.issues.some(i => i.code === 'REVIEW_COLUMN_AT_EVENT_WITHOUT_REVIEW'));
+    ok('N the officials in it are still read either way',
+       none.blocks.some(b => b.assignments.some(a => a.column === 'Review' && a.officialRefs.includes(9))));
   }
 
   console.log(`${n} CSDM extraction assertions passed`);

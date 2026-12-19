@@ -1,6 +1,6 @@
 {
   "source": "ITTF events calendar, https://www.ittf.com/2026-events-calendar and the equivalent page per year",
-  "note": "Curated by hand once per season and reviewed, not fetched at run time. ITTF and WTT amend the calendar at will, so entries carry the date they were checked. event_type is set when the entry is added: it decides whether a crew of three in a cell is a rotating table reserve, and it is never inferred from a file name.",
+  "note": "Curated by hand once per season and reviewed, not fetched at run time. ITTF and WTT amend the calendar at will, so entries carry the date they were checked. event_type is set when the entry is added: it decides whether a crew of three in a cell is a rotating table reserve, and it is never inferred from a file name. video_review says whether Table Tennis Review was in use at this competition; null means nobody has said. It decides how a column headed \"Rev.\" is read, since that abbreviation is also a common misprint of \"Res.\" for Reserve. Set it per entry; do not leave it to the reader to guess.",
   "checked": "2026-12-19",
   "competitions": [
     {
@@ -9,7 +9,11 @@
       "city": "Chengdu",
       "country": "CHN",
       "event_type": "TEAM",
-      "dates": { "from": "2026-11-30", "to": "2026-12-06" }
+      "dates": {
+        "from": "2026-11-30",
+        "to": "2026-12-06"
+      },
+      "video_review": null
     },
     {
       "key": "wtt:contender-almaty-2026",
@@ -17,7 +21,11 @@
       "city": "Almaty",
       "country": "KAZ",
       "event_type": "INDIVIDUAL",
-      "dates": { "from": "2026-09-01", "to": "2026-09-06" }
+      "dates": {
+        "from": "2026-09-01",
+        "to": "2026-09-06"
+      },
+      "video_review": null
     },
     {
       "key": "ittf:world-team-championships-2026-london",
@@ -25,7 +33,11 @@
       "city": "London",
       "country": "ENG",
       "event_type": "TEAM",
-      "dates": { "from": "2026-05-02", "to": "2026-05-10" }
+      "dates": {
+        "from": "2026-05-02",
+        "to": "2026-05-10"
+      },
+      "video_review": null
     },
     {
       "key": "wtt:champions-doha-2026",
@@ -33,7 +45,11 @@
       "city": "Doha",
       "country": "QAT",
       "event_type": "INDIVIDUAL",
-      "dates": { "from": "2026-01-07", "to": "2026-01-11" }
+      "dates": {
+        "from": "2026-01-07",
+        "to": "2026-01-11"
+      },
+      "video_review": null
     }
   ]
 }
