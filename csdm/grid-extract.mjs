@@ -18,8 +18,9 @@ const RE = {
   round:    /^(?:MS|WS|MD|WD|XD|BS|GS|BD|GD|XT|MT|WT|U\d{2})\s*(?:R\s?\d{1,3}|QF|SF|Q-?F|S-?F|F|Final|Round|Rd|KO(?:\s?\d{1,2}\s?-\s?\d{1,2})?|Prog(?:\s?KO)?|Stg\s?\d*|Stage\s?\d*|Group\s?[A-Z]?|1\/\d+|\(\d+\/\d+\))$/i,
   stageOnly:/^(?:R\s?\d{1,3}|QF|SF|Q-?F|S-?F|Final|KO\s?\d{1,2}\s?-\s?\d{1,2}|\(\d+\/\d+\))$/i,
   empty:    /^(?:x|X|-|–|—|\.|·|\*|o|O)$/,
-  marker:   /^(?:Break|Lunch|END\s+OF\s+DAY|End\s+of\s+Day(?:\s+\d+)?|Reserve|Rest|Presentation)$/i,
+  marker:   /^(?:Break|Lunch|END\s+OF\s+DAY|End\s+of\s+Day(?:\s+\d+)?|Reserve|Rest|Presentation|(?:AWARD\s+)?CEREMONY|Trophy(?:\s+Presentation)?|Opening|Closing)$/i,
   code:     /^[A-Z]{2,4}$/,
+  group:    /^[A-Z]$/,
   name:     /[A-Za-z]{3,}/,
   matchup:  /\svs\.?\s/i,
   assoc:    /^[A-Z]{3}$/,
@@ -60,6 +61,10 @@ export function findHeader(rows) {
 
 export function columnsFrom(header) {
   const cols = [];
+  // Every item of the header row bounds the grid, including the ones this
+  // module does not name — a roster's "Names" or "ASS" heading keeps the last
+  // resource column from swallowing the roster beside it.
+  const anchors = header.row.items.map(i => i.x).sort((a, b) => a - b);
   for (const item of header.row.items) {
     if (RE.table.test(item.text)) {
       cols.push({ kind: 'resource', label: item.text, number: Number(item.text.match(RE.table)[1]), x: item.x });
@@ -70,15 +75,48 @@ export function columnsFrom(header) {
     }
   }
   cols.sort((a, b) => a.x - b.x);
+  // Some issuers print two independent grids side by side on one page — two days,
+  // or two halls. A time column reappearing after a resource column opens a new
+  // panel, so a match identity on the left cannot leak into the right.
+  let panel = 0, seenResource = false;
+  for (const c of cols) {
+    if (c.kind === 'time' && seenResource) { panel++; seenResource = false; }
+    if (c.kind !== 'time') seenResource = true;
+    c.panel = panel;
+  }
   // A cell is centred under its header, so the anchor is widened to the midpoint
   // between neighbours rather than matched exactly.
   const grid = cols.filter(c => c.kind !== 'time');
   grid.forEach((c, i) => {
     const prev = grid[i - 1], next = grid[i + 1];
-    c.left  = prev ? (prev.x + c.x) / 2 : c.x - 40;
-    c.right = next ? (c.x + next.x) / 2 : c.x + 60;
+    c.id = i;
+    // A cell is centred under its heading and may be far wider than it — a name
+    // is wider than a number — so the edge is the midpoint to the neighbouring
+    // heading rather than a fixed margin.
+    const leftAnchor  = [...anchors].reverse().find(x => x < c.x - 1);
+    const rightAnchor = anchors.find(x => x > c.x + 1);
+    c.left  = prev && prev.panel === c.panel ? (prev.x + c.x) / 2
+            : (leftAnchor !== undefined ? (leftAnchor + c.x) / 2 : c.x - 40);
+    c.right = next && next.panel === c.panel ? (c.x + next.x) / 2
+            : (rightAnchor !== undefined ? (c.x + rightAnchor) / 2 : c.x + 60);
   });
-  return { all: cols, grid, gridLeft: grid.length ? grid[0].left : Infinity };
+  return { all: cols, grid, panels: panelsOf(grid), gridLeft: grid.length ? grid[0].left : Infinity };
+}
+
+// Each panel owns a left gutter, where its session times are printed, and the
+// run of columns that follows.
+export function panelsOf(grid) {
+  const panels = [];
+  for (const c of grid) {
+    const k = c.panel || 0;
+    if (!panels[k]) panels[k] = { index: k, gridLeft: c.left, gridRight: c.right, columns: [] };
+    panels[k].gridLeft = Math.min(panels[k].gridLeft, c.left);
+    panels[k].gridRight = Math.max(panels[k].gridRight, c.right);
+    panels[k].columns.push(c);
+  }
+  const list = panels.filter(Boolean);
+  list.forEach((pz, i) => { pz.gutterLeft = i === 0 ? -Infinity : list[i - 1].gridRight; });
+  return list;
 }
 
 // Carrying a header onto a page that is not a continuation invents assignments
@@ -109,6 +147,7 @@ function classify(text) {
   if (RE.stageOnly.test(text)) return { type: 'round', value: text.replace(/\s+/g, ' ') };
   if (RE.time.test(text))      return { type: 'time', value: text };
   if (RE.matchup.test(text))   return { type: 'matchup', value: text };
+  if (RE.group.test(text))     return { type: 'group', value: text };
   if (RE.empty.test(text))     return { type: 'empty', value: text };
   if (RE.marker.test(text))    return { type: 'marker', value: text };
   if (RE.code.test(text))      return { type: 'code', value: text };
@@ -130,38 +169,57 @@ export function extractPage(page, options = {}) {
   // A continuation page repeats the grid without repeating its header; the
   // columns of the page before it are carried forward rather than guessed.
   if (!header && options.carriedColumns && options.carriedColumns.length && looksLikeContinuation(rows, options.carriedColumns)) {
-    return extractWithColumns(page, rows, -1, options.carriedColumns, true);
+    return extractWithColumns(page, rows, -1, options.carriedColumns, true, null, null, options.namesAsOfficials === true);
   }
   if (!header) {
     return { page: page.page, header: null, columns: [], blocks: [], roster: [],
              coverage: { observed: page.items.length, emitted: 0, ignored: 0, unresolved: page.items.length },
              issues: [{ code: 'NO_HEADER_ROW', message: 'no row names a resource column' }] };
   }
-  const { grid } = columnsFrom(header);
-  return extractWithColumns(page, rows, header.index, grid, false, header.row.y);
+  const { grid, panels } = columnsFrom(header);
+  return extractWithColumns(page, rows, header.index, grid, false, header.row.y, panels, options.namesAsOfficials === true);
 }
 
-function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = null) {
+function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = null, panels = null, namesAsOfficials = false) {
+  if (!panels) panels = panelsOf(grid);
+  // The gutter is wherever the session times are actually printed. Some issuers
+  // put the time heading on a line of its own, so the header row alone does not
+  // show where a column may begin.
+  for (const pz of panels) {
+    const first = pz.columns[0];
+    if (!first) continue;
+    let maxTimeX = -Infinity;
+    for (const row of rows) for (const it of row.items) {
+      if (it.x < first.x && it.x > pz.gutterLeft && RE.time.test(it.text)) maxTimeX = Math.max(maxTimeX, it.x);
+    }
+    if (maxTimeX > -Infinity) {
+      const widened = (maxTimeX + first.x) / 2;
+      if (widened < first.left) { first.left = widened; pz.gridLeft = Math.min(pz.gridLeft, widened); }
+    }
+  }
   const coverage = { observed: 0, emitted: 0, ignored: 0, unresolved: 0 };
   const issues = carried ? [{ code: 'HEADER_CARRIED_FORWARD', message: 'continuation page uses the previous page columns' }] : [];
   const gridLeft = grid.length ? grid[0].left : Infinity;
   const pending = new Map();          // column label -> { round, tie, matchup }
-  let lastTime = null;
-  let timeFresh = false;              // a time has been read since the last block was emitted
+  const lastTime = new Map();         // panel index -> last time seen
+  const timeFresh = new Map();        // panel index -> a time was read since its last block
   const blocks = [];
+  let lastEmitRow = -99;              // row index that opened the current block
   const roster = [];
 
   for (let i = headerIndex + 1; i < rows.length; i++) {
     const row = rows[i];
     const cells = [];
-    let rowTime = null;
+    const rowTime = new Map();        // panel index -> time stated on this row
 
     for (const item of row.items) {
       coverage.observed++;
       const info = classify(item.text);
 
-      if (item.x < gridLeft) {                       // left of the grid: times and labels
-        if (info.type === 'time') { rowTime = rowTime || info.value; coverage.emitted++; }
+      // The gutter of a panel: its session times and row labels live here.
+      const zone = panels.find(pz => item.x < pz.gridLeft && item.x > pz.gutterLeft);
+      if (zone) {
+        if (info.type === 'time') { if (!rowTime.has(zone.index)) rowTime.set(zone.index, info.value); coverage.emitted++; }
         else coverage.ignored++;                      // "followed by", "starting at", day captions
         continue;
       }
@@ -176,9 +234,15 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
       cells.push({ col, item, info });
     }
 
-    const officials = cells.filter(c => c.info.type === 'officials');
+    // Some issuers write the umpires' names straight into the grid instead of
+    // their reference numbers. Reading names as officials is decided for the
+    // document as a whole, never cell by cell: a roster printed underneath a
+    // numeric grid would otherwise turn into assignments that were never made.
+    const officials = cells.filter(c => c.info.type === 'officials' || c.info.type === 'group'
+      || (namesAsOfficials && c.info.type === 'name'));
     for (const c of cells) {
-      if (c.info.type === 'officials') continue;
+      if (c.info.type === 'officials' || c.info.type === 'group') continue;
+      if (namesAsOfficials && c.info.type === 'name') continue;
       if (c.info.type === 'unknown') {
         coverage.unresolved++;
         issues.push({ code: 'UNREADABLE_CELL', message: `${c.col.label}: ${c.item.text.slice(0, 60)}` });
@@ -191,55 +255,104 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
         coverage.ignored++;
         continue;
       }
-      const p = pending.get(c.col.label) || {};
+      const p = pending.get(c.col.id) || {};
       if (c.info.type === 'tie')     p.tie = c.info.value;
       if (c.info.type === 'round')   p.round = c.info.value;
       if (c.info.type === 'matchup') p.matchup = c.info.value;
-      if (c.info.type === 'time')    rowTime = rowTime || c.info.value;
-      pending.set(c.col.label, p);
+      if (c.info.type === 'time' && !rowTime.has(c.col.panel || 0)) rowTime.set(c.col.panel || 0, c.info.value);
+      pending.set(c.col.id, p);
       coverage.emitted++;
     }
 
     // A time standing on its own row, between the match row and the officials
     // row, must survive to the row that needs it.
-    if (rowTime) { lastTime = rowTime; timeFresh = true; }
+    for (const [k, v] of rowTime) { lastTime.set(k, v); timeFresh.set(k, true); }
     if (!officials.length) continue;
 
-    const time = rowTime || lastTime;
+    const panelOf = c => c.col.panel || 0;
+    const timeFor = k => rowTime.has(k) ? rowTime.get(k) : (lastTime.has(k) ? lastTime.get(k) : null);
     // Stated on this row, stated on an adjacent row of the same block, or
     // carried from an earlier block — only the last of these is an inference.
-    const timeSource = rowTime ? 'row' : (timeFresh ? 'block' : 'carried');
+    const sourceFor = k => rowTime.has(k) ? 'row' : (timeFresh.get(k) ? 'block' : 'carried');
+    const firstPanel = panelOf(officials[0]);
+    const time = timeFor(firstPanel);
+    const timeSource = sourceFor(firstPanel);
     if (!time) issues.push({ code: 'SESSION_TIME_MISSING', message: `row at y=${Math.round(row.y)} carries officials with no time` });
+
+    // Two names printed one under the other in the same column, with no new time
+    // between them, are the umpire and the assistant of one session, not two
+    // sessions. They are folded into the assignment already recorded.
+    const previous = blocks[blocks.length - 1];
+    // Only the one or two rows printed directly beneath the block's own row can
+    // be its assistant and reserve; anything further down is a new session.
+    const fold = namesAsOfficials && !rowTime.size && previous
+      && i <= lastEmitRow + 2
+      && officials.every(c => c.info.type === 'name');
+    if (fold) {
+      for (const c of officials) {
+        const existing = previous.assignments.find(a => a.column === c.col.label && a.panel === (c.col.panel || 0));
+        if (existing) { existing.officialNames = (existing.officialNames || []).concat(c.info.value); }
+        else previous.assignments.push({
+          column: c.col.label, panel: c.col.panel || 0, time: previous.time, timeSource: previous.timeSource,
+          kind: c.col.kind, resourceNumber: c.col.number ?? null, officialRefs: [], officialGroup: null,
+          officialNames: [c.info.value], round: null, tie: null, matchup: null,
+          locator: { page: page.page, bbox: [c.item.x, c.item.y, c.item.x + c.item.w, c.item.y + c.item.h] }
+        });
+        coverage.emitted++;
+      }
+      continue;
+    }
 
     const block = { time, timeSource, derivedTime: timeSource === 'carried', assignments: [] };
     for (const c of officials) {
-      const p = pending.get(c.col.label) || {};
+      const k = panelOf(c);
+      const p = pending.get(c.col.id) || {};
       block.assignments.push({
         column: c.col.label,
+        panel: k,                                // independent grid on the same page
+        time: timeFor(k),
+        timeSource: sourceFor(k),
         kind: c.col.kind,                        // resource or duty
         resourceNumber: c.col.number ?? null,
-        officialRefs: c.info.numbers,
+        officialRefs: c.info.numbers || [],
+        officialGroup: c.info.type === 'group' ? c.info.value : null,
+        officialNames: c.info.type === 'name' ? [c.info.value] : null,
         round: p.round ?? null,
         tie: p.tie ?? null,
         matchup: p.matchup ?? null,
         locator: { page: page.page, bbox: [c.item.x, c.item.y, c.item.x + c.item.w, c.item.y + c.item.h] }
       });
       coverage.emitted++;
-      pending.delete(c.col.label);
+      pending.delete(c.col.id);
     }
     blocks.push(block);
-    timeFresh = false;
+    lastEmitRow = i;
+    for (const c of officials) timeFresh.set(panelOf(c), false);
   }
   return { page: page.page, header: headerY === null ? null : { y: headerY }, columns: grid, blocks, roster, coverage, issues };
 }
 
 export function extractDocument(pages, options = {}) {
-  const results = [];
-  let carriedColumns = null;
-  for (const p of pages) {
-    const r = extractPage(p, { ...options, carriedColumns });
-    if (r.columns && r.columns.length) carriedColumns = r.columns;
-    results.push(r);
+  const run = opts => {
+    const out = [];
+    let carriedColumns = null;
+    for (const p of pages) {
+      const r = extractPage(p, { ...opts, carriedColumns });
+      if (r.columns && r.columns.length) carriedColumns = r.columns;
+      out.push(r);
+    }
+    return out;
+  };
+  let results = run(options);
+  // A document that names no official by number is read a second time with the
+  // names in its cells taken as the officials themselves.
+  if (options.namesAsOfficials === undefined) {
+    const numeric = results.reduce((a, r) => a + r.blocks.reduce((b, k) => b + k.assignments.length, 0), 0);
+    if (numeric === 0) {
+      const second = run({ ...options, namesAsOfficials: true });
+      const named = second.reduce((a, r) => a + r.blocks.reduce((b, k) => b + k.assignments.length, 0), 0);
+      if (named > 0) results = second;
+    }
   }
   const coverage = { observed: 0, emitted: 0, ignored: 0, unresolved: 0, sections: [] };
   for (const r of results) {
