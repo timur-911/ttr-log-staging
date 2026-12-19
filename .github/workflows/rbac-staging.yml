@@ -4,6 +4,7 @@ name: TTR Staging RBAC Tests
     branches: [main]
     paths:
       - 'tests/**'
+      - 'csdm/**'
       - '*.js'
       - '*.html'
       - '.github/workflows/rbac-staging.yml'
@@ -26,3 +27,4 @@ jobs:
           node tests/role-ui.test.js
           node tests/cache-authorization.test.js
           node tests/mock-rbac.test.js
+          node tests/csdm-extract.test.js

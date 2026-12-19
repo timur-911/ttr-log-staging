@@ -55,3 +55,15 @@ Reaching a correct reading took three corrections, and the first two each fixed 
 State after the addendum: 14 of 20 documents yield assignments, 123 session blocks. Session time is stated on the assignment's own row in 48 blocks, on an adjacent row in 56, and carried from an earlier block in 19.
 
 Two documents of this family remain unread: a true row-per-match table with explicit U and AU rows, where the two teams of a tie are split across the pair of rows, and a schedule whose header spans several lines with role sub-columns. One further document reads its pairs correctly but recovers only the first session time; the later blocks are honestly marked as carried.
+
+## Regression tests
+
+`tests/csdm-extract.test.js` with `tests/csdm-fixtures.js`, 51 assertions, added to the staging workflow alongside the existing suites; the workflow's trigger paths now include `csdm/**`, which they did not, so a change to the extractor could previously have been pushed without the tests running.
+
+The fixtures are synthetic page models rather than PDFs: the extractor's actual input, hand-written with invented names and coordinates that reproduce the geometry of each layout family. No PDF engine is needed, the suite runs in milliseconds, and no real official appears in the repository.
+
+Each case exists because that structure once produced wrong output rather than missing output — a dropped half of an umpire pair, assignments invented from a roster page, two side-by-side grids merged into one, gender read as a group letter, and a whole document folded into a single cell.
+
+The suite was checked by reintroducing one of the fixed defects: taking the first single-letter column of a roster entry instead of the rightmost. The assertion written for that defect failed and no other, and the suite passed again once the code was restored. A test that has never failed proves nothing.
+
+One expectation in the suite was wrong on first run — a reference count taken from one row of a two-row fixture — and the tests caught the author rather than the code, which is the ordinary case and the reason to write them before extending coverage further.
