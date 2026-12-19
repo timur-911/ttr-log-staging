@@ -53,3 +53,35 @@ This carries a consequence for TTR that the application will need to enforce: a 
 Verified on a real team-tie document: table 1 at 10:00 for the tie KAZ-PRK, read as umpire 28, assistant 4, reserve 10, each resolved to a name and association, with the rotation asserted on 19 of that document's 25 candidates.
 
 The suite stands at 83 assertions, the whole staging suite at 489. Two expectations in the suite were wrong when first written — both mine, both caught before they reached the code.
+
+## Addendum — two kinds of reserve, and a header that is not one line
+
+The owner has drawn a distinction the documents do not make visible: where neither the competition name nor the match schedule indicates a team competition, a reserve is a standby shift of officials, not the table-bound reserve that rotates within a team tie. The two had been sharing a role code.
+
+The extractor now separates them. A reserve named in a column of its own is a duty of kind `reserve_shift`, carrying a scope where the document gives one — `R Hall 1` becomes a reserve shift scoped to hall 1. Position inside such a cell means nothing, so its officials are recorded with no role at all. A third number inside a resource cell remains the table reserve, with its rotation, and only when the document states a tie above it.
+
+This also recovered data that was being lost outright. Reserve columns are written in at least five ways across the corpus — `RES`, `Re.`, `Reserve 1`, `Reserve`, `R Hall 1` — and the last of these matched nothing, so the officials standing in those columns were silently skipped. They were skipped for a second reason as well: in two documents the reserve heading is printed on a line above or below the row that names the tables, and only that one row was being read as the header. Headings from neighbouring rows are now folded in, but only headings — a row carrying officials is data, and reading it as a header would invent columns.
+
+Twenty-eight reserve assignments were recovered from one document and twenty from another; across the corpus thirteen more items are read and five more session blocks are found.
+
+Writing the test for this exposed one more defect of the quiet kind. The extractor states "no role" as an explicit null, and the envelope builder treated that null as "not supplied" and filled in the role by position — so a reserve shift came out as an umpire and an assistant. Only the absence of the roles array now falls back to position.
+
+The suite stands at 92 assertions, the whole staging suite at 498.
+
+## Addendum — the competition is chosen, not typed
+
+The owner asked that the operator pick the competition from the ITTF or WTT calendar rather than type it. The intent is right and settles several guesses at once — identity, dates, and whether the event is a team competition — but the means needed checking first.
+
+There is no official machine-readable calendar. ITTF publishes its calendar as web pages listing events as a line of text apiece, and that page itself says the calendar may be amended at any time and points to the WTT site for current WTT information. The only API on offer is a commercial scraper of those pages. Depending on it at run time would put an unpinned external service on the path of an import, which is precisely what RC12 moved away from when it vendored and pinned every library.
+
+So the choice is made from a reviewed list kept in the project, `csdm/competitions.json`, curated from the published calendar once per season and carrying the date it was checked. Each entry has a key namespaced by its governing body, the name, the country, the dates and the event type. Nothing is fetched while an import runs.
+
+The event type does real work. A crew of three in a cell is a rotating table reserve only in a team tie; previously that could be established only by a tie printed above the cell, so six cells in one document went without a rotation they should have had. With the competition declared as a team event, all twenty-five of that document's candidates carry it. Declared as an individual event, none do.
+
+Where the operator and the document disagree — an individual event declared while the document prints team ties — neither is overruled in silence: the rotation is withheld and the disagreement is reported for a person to settle. The same applies in reverse: three officials with no tie and no declaration leave the question open and raise an issue rather than inventing an answer.
+
+The profile travels in the envelope as a namespaced extension, since the transport schema admits no new top-level fields, and it records that the operator declared it.
+
+An unknown key is refused rather than passed through, with the nearest matches suggested and a reminder that the event belongs in the list, not in a command line.
+
+The suite stands at 104 assertions, the whole staging suite at 510.

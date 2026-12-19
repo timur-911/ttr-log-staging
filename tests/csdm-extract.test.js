@@ -178,5 +178,62 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     check('H reserve reaches the envelope', triple[2].role_code, 'RES');
   }
 
+  // --- I. a reserve shift is not a table reserve -------------------------
+  {
+    const d = grid.extractDocument(F.reserveShiftAndTableReserve);
+    const all = d.blocks.flatMap(b => b.assignments);
+    const table = all.find(a => a.column === 'Table 1');
+    const shift = all.find(a => a.kind === 'duty');
+    ok('I a heading printed above the header row is still a column', shift);
+    check('I the hall reserve is a standby shift', shift.dutyKind, 'reserve_shift');
+    check('I its scope is the hall', shift.dutyScope, 'hall 1');
+    check('I a shift carries no umpire or assistant role', shift.officialRoles, [null, null]);
+    check('I a shift does not rotate', shift.crewRotation, null);
+    check('I the table crew keeps its roles', table.officialRoles, ['U', 'AU', 'RES']);
+    check('I the table crew rotates', table.crewRotation, 'RES->AU->U->RES');
+
+    const env = await import(path.join('file://', __dirname, '../csdm/envelope.mjs'));
+    const e = env.buildEnvelope({
+      extraction: d, competitionId: 'synthetic', dates: ['2026-12-19'],
+      sourceDocument: { localId: 'doc1', sha256: 'c'.repeat(64) }
+    });
+    const dutyCandidate = e.candidates.find(c => c.identity.duty_kind);
+    check('I duty kind reaches the envelope', dutyCandidate.identity.duty_kind, 'reserve_shift');
+    ok('I no role is claimed for a shift',
+       dutyCandidate.fields.officials.value.every(o => o.role_code === undefined));
+  }
+
+  // --- J. the competition the operator chose ------------------------------
+  {
+    const comp = await import(path.join('file://', __dirname, '../csdm/competitions.mjs'));
+    const fs = require('node:fs');
+    const cat = comp.loadCompetitions(JSON.parse(fs.readFileSync(path.join(__dirname, '../csdm/competitions.json'), 'utf8')));
+    ok('J the list carries the date it was checked', !!cat.checked);
+    ok('J every entry states an event type', cat.all.every(c => c.event_type));
+    ok('J keys are namespaced by their governing body', cat.all.every(c => /^(ittf|wtt):/.test(c.key)));
+    check('J a team event is recognised', comp.isTeamEvent(cat.get('ittf:mixed-team-world-cup-2026-chengdu')), true);
+    check('J an individual event is recognised', comp.isTeamEvent(cat.get('wtt:contender-almaty-2026')), false);
+    check('J an unknown competition leaves the question open', comp.isTeamEvent(null), null);
+
+    // Three officials, no tie printed: the document alone cannot say.
+    const silent = [{ page: 1, width: 800, height: 600, rotate: 0, items: [
+      { text: 'Start', x: 169, y: 100, w: 20, h: 8 }, { text: 'T1', x: 220, y: 100, w: 20, h: 8 }, { text: 'T2', x: 263, y: 100, w: 20, h: 8 },
+      { text: '10:30', x: 167, y: 112, w: 20, h: 8 }, { text: '28,4,10', x: 219, y: 112, w: 20, h: 8 }, { text: '24,3,1', x: 263, y: 112, w: 20, h: 8 }
+    ] }];
+    const unknown = grid.extractDocument(silent);
+    check('J without a declaration no rotation is claimed', unknown.blocks[0].assignments[0].crewRotation, null);
+    ok('J and the gap is reported', unknown.issues.some(i => i.code === 'THREE_OFFICIALS_WITHOUT_TEAM_TIE'));
+
+    const declared = grid.extractDocument(silent, { teamEvent: true });
+    check('J the operator declaring a team event settles it', declared.blocks[0].assignments[0].crewRotation, 'RES->AU->U->RES');
+    ok('J and nothing is left to report', !declared.issues.some(i => i.code === 'THREE_OFFICIALS_WITHOUT_TEAM_TIE'));
+
+    // Operator says individual, document prints a team tie.
+    const conflict = grid.extractDocument(F.tieAboveTimeAboveOfficials, { teamEvent: false });
+    check('J a declaration of individual suppresses the rotation', conflict.blocks[0].assignments[0].crewRotation, null);
+    ok('J but the disagreement with the document is reported',
+       conflict.issues.some(i => i.code === 'DECLARED_INDIVIDUAL_BUT_TIE_PRINTED'));
+  }
+
   console.log(`${n} CSDM extraction assertions passed`);
 })().catch(e => { console.error(e); process.exit(1); });

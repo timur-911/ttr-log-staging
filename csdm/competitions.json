@@ -1,0 +1,39 @@
+{
+  "source": "ITTF events calendar, https://www.ittf.com/2026-events-calendar and the equivalent page per year",
+  "note": "Curated by hand once per season and reviewed, not fetched at run time. ITTF and WTT amend the calendar at will, so entries carry the date they were checked. event_type is set when the entry is added: it decides whether a crew of three in a cell is a rotating table reserve, and it is never inferred from a file name.",
+  "checked": "2026-12-19",
+  "competitions": [
+    {
+      "key": "ittf:mixed-team-world-cup-2026-chengdu",
+      "name": "ITTF Mixed Team World Cup 2026",
+      "city": "Chengdu",
+      "country": "CHN",
+      "event_type": "TEAM",
+      "dates": { "from": "2026-11-30", "to": "2026-12-06" }
+    },
+    {
+      "key": "wtt:contender-almaty-2026",
+      "name": "WTT Contender Almaty 2026",
+      "city": "Almaty",
+      "country": "KAZ",
+      "event_type": "INDIVIDUAL",
+      "dates": { "from": "2026-09-01", "to": "2026-09-06" }
+    },
+    {
+      "key": "ittf:world-team-championships-2026-london",
+      "name": "ITTF World Team Table Tennis Championships 2026",
+      "city": "London",
+      "country": "ENG",
+      "event_type": "TEAM",
+      "dates": { "from": "2026-05-02", "to": "2026-05-10" }
+    },
+    {
+      "key": "wtt:champions-doha-2026",
+      "name": "WTT Champions Doha 2026",
+      "city": "Doha",
+      "country": "QAT",
+      "event_type": "INDIVIDUAL",
+      "dates": { "from": "2026-01-07", "to": "2026-01-11" }
+    }
+  ]
+}

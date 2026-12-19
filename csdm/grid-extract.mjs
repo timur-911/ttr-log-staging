@@ -10,7 +10,10 @@
 
 const RE = {
   table:    /^(?:T|Table)\s?(\d{1,2})$/i,
-  duty:     /^(?:CA|Call\s*Area|RES|Re\.?|Reserve\s*\d*|R)$/i,
+  // Reserve columns are written in many ways, and one of them names a hall.
+  duty:     /^(?:CA|Call\s*Area|RES|Re\.?|Reserve\s*\d*|R(?:\s*Hall\s*\d+)?)$/i,
+  callArea: /^(?:CA|Call\s*Area)$/i,
+  hallRes:  /^R\s*Hall\s*(\d+)$/i,
   timeCol:  /^(?:Start(?:\s*Time)?|End(?:\s*Time)?|Time)$/i,
   time:     /^(\d{1,2}):(\d{2})$/,
   // Issuers separate the officials of one duty with a comma, a plus, a hyphen
@@ -30,7 +33,10 @@ const RE = {
 };
 
 // Order inside a cell carries the roles: umpire, assistant umpire, and — in
-// team ties only — a reserve held for that particular table.
+// team ties only — a reserve held for that particular table, who takes part in
+// the rotation. A reserve named in a column of its own is a different thing: a
+// standby shift for the session, bound to no table and in no rotation. The two
+// must not share a role code.
 export const ROLE_BY_POSITION = ['U', 'AU', 'RES'];
 
 // In a team tie a crew of three rotates between individual matches, reserve to
@@ -73,6 +79,30 @@ export function findHeader(rows) {
   return best;
 }
 
+// A header is not always one line. Reserve columns in particular are printed a
+// line above or below the row that names the tables. Headings from nearby rows
+// are folded in, but only headings — a row carrying officials is data, and
+// reading it as a header would invent columns.
+export function mergeHeaderRows(rows, headerIndex, window = 40) {
+  const header = rows[headerIndex];
+  const items = [...header.items];
+  const taken = new Set(items.map(i => Math.round(i.x)));
+  for (let j = 0; j < rows.length; j++) {
+    if (j === headerIndex) continue;
+    const row = rows[j];
+    if (Math.abs(row.y - header.y) > window) continue;
+    if (row.items.some(i => RE.officials.test(i.text))) continue;   // data, not a heading
+    for (const i of row.items) {
+      if (!RE.duty.test(i.text) && !RE.table.test(i.text)) continue;
+      if (taken.has(Math.round(i.x))) continue;
+      taken.add(Math.round(i.x));
+      items.push(i);
+    }
+  }
+  items.sort((a, b) => a.x - b.x);
+  return { y: header.y, items };
+}
+
 export function columnsFrom(header) {
   const cols = [];
   // Every item of the header row bounds the grid, including the ones this
@@ -83,7 +113,14 @@ export function columnsFrom(header) {
     if (RE.table.test(item.text)) {
       cols.push({ kind: 'resource', label: item.text, number: Number(item.text.match(RE.table)[1]), x: item.x });
     } else if (RE.duty.test(item.text)) {
-      cols.push({ kind: 'duty', label: item.text, x: item.x });
+      const hall = item.text.match(RE.hallRes);
+      cols.push({
+        kind: 'duty',
+        // A reserve column is a standby shift for the session, not a crew bound
+        // to one table: its officials hold no umpire or assistant role.
+        dutyKind: RE.callArea.test(item.text) ? 'call_area' : 'reserve_shift',
+        scope: hall ? `hall ${hall[1]}` : null,
+        label: item.text, x: item.x });
     } else if (RE.timeCol.test(item.text)) {
       cols.push({ kind: 'time', label: item.text, x: item.x });
     }
@@ -183,18 +220,19 @@ export function extractPage(page, options = {}) {
   // A continuation page repeats the grid without repeating its header; the
   // columns of the page before it are carried forward rather than guessed.
   if (!header && options.carriedColumns && options.carriedColumns.length && looksLikeContinuation(rows, options.carriedColumns)) {
-    return extractWithColumns(page, rows, -1, options.carriedColumns, true, null, null, options.namesAsOfficials === true);
+    return extractWithColumns(page, rows, -1, options.carriedColumns, true, null, null, options.namesAsOfficials === true, options.teamEvent ?? null);
   }
   if (!header) {
     return { page: page.page, header: null, columns: [], blocks: [], roster: [],
              coverage: { observed: page.items.length, emitted: 0, ignored: 0, unresolved: page.items.length },
              issues: [{ code: 'NO_HEADER_ROW', message: 'no row names a resource column' }] };
   }
-  const { grid, panels } = columnsFrom(header);
-  return extractWithColumns(page, rows, header.index, grid, false, header.row.y, panels, options.namesAsOfficials === true);
+  const merged = { index: header.index, row: mergeHeaderRows(rows, header.index), tables: header.tables };
+  const { grid, panels } = columnsFrom(merged);
+  return extractWithColumns(page, rows, header.index, grid, false, header.row.y, panels, options.namesAsOfficials === true, options.teamEvent ?? null);
 }
 
-function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = null, panels = null, namesAsOfficials = false) {
+function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = null, panels = null, namesAsOfficials = false, teamEvent = null) {
   if (!panels) panels = panelsOf(grid);
   // The gutter is wherever the session times are actually printed. Some issuers
   // put the time heading on a line of its own, so the header row alone does not
@@ -335,11 +373,24 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
         // Position inside the cell is the role: first the umpire, then the
         // assistant. A third entry has no documented meaning, so it is left
         // without a role rather than guessed at.
-        officialRoles: (c.info.numbers || []).map((_, k) => ROLE_BY_POSITION[k] ?? null),
+        // Position means a role only inside a resource column. In a reserve or
+        // call-area column the officials are a shift, and calling the first of
+        // them an umpire would state something the document does not say.
+        officialRoles: c.col.kind === 'resource'
+          ? (c.info.numbers || []).map((_, k) => ROLE_BY_POSITION[k] ?? null)
+          : (c.info.numbers || []).map(() => null),
+        dutyKind: c.col.dutyKind ?? null,
+        dutyScope: c.col.scope ?? null,
         // A crew of three only rotates in a team tie, and a tie is what the
         // document shows above the cell. Three officials without one is
         // reported rather than assumed.
-        crewRotation: (c.info.numbers || []).length === 3 && p.tie ? TEAM_TIE_CREW_ROTATION : null,
+        // A team tie is established either by the operator's choice of
+        // competition or by the tie the document prints above the cell. Where
+        // the operator says the event is individual, a crew of three is not
+        // turned into a rotation on the strength of a printed tie alone.
+        crewRotation: c.col.kind === 'resource' && (c.info.numbers || []).length === 3
+          && teamEvent !== false && (teamEvent === true || !!p.tie)
+          ? TEAM_TIE_CREW_ROTATION : null,
         officialGroup: c.info.type === 'group' ? c.info.value : null,
         officialNames: c.info.type === 'name' ? [c.info.value] : null,
         round: p.round ?? null,
@@ -348,11 +399,17 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
         identityLocator: p.tieLocator || p.matchupLocator || p.roundLocator || null,
         locator: { page: page.page, bbox: [c.item.x, c.item.y, c.item.x + c.item.w, c.item.y + c.item.h] }
       });
-      if ((c.info.numbers || []).length === 3 && !p.tie) {
-        issues.push({ code: 'THREE_OFFICIALS_WITHOUT_TEAM_TIE',
-                      message: `${c.col.label}: a crew of three implies a team tie, which this cell does not state` });
+      // The operator says one thing and the document shows another: neither is
+      // overruled quietly, the disagreement is reported for a person to settle.
+      if (teamEvent === false && p.tie) {
+        issues.push({ code: 'DECLARED_INDIVIDUAL_BUT_TIE_PRINTED',
+                      message: `${c.col.label}: the competition was declared individual, yet the document prints the tie ${p.tie}` });
       }
-      if ((c.info.numbers || []).length > 3) {
+      if (c.col.kind === 'resource' && (c.info.numbers || []).length === 3 && !p.tie && teamEvent !== true) {
+        issues.push({ code: 'THREE_OFFICIALS_WITHOUT_TEAM_TIE',
+                      message: `${c.col.label}: a crew of three implies a team tie, which neither the cell nor the declared competition states` });
+      }
+      if (c.col.kind === 'resource' && (c.info.numbers || []).length > 3) {
         issues.push({ code: 'CREW_LARGER_THAN_THREE',
                       message: `${c.col.label}: ${c.info.numbers.length} officials in one cell, no role convention covers this` });
       }

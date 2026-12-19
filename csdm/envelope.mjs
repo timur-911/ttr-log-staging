@@ -28,12 +28,18 @@ function candidateOf(assignment, index, documentId, roster) {
     panel: assignment.panel ?? 0
   };
   if (assignment.resourceNumber !== null && assignment.resourceNumber !== undefined) identity.resource_number = String(assignment.resourceNumber);
+  if (assignment.dutyKind) identity.duty_kind = assignment.dutyKind;      // reserve_shift or call_area
+  if (assignment.dutyScope) identity.duty_scope = assignment.dutyScope;
   if (assignment.time) { identity.local_time = assignment.time; identity.local_time_source = assignment.timeSource; }
 
   // Three states, and none of them may quietly become an empty list: linked to
   // people, stated as references the roster has not defined, or written out by
   // name in the cell itself.
-  const roleAt = k => (assignment.officialRoles || [])[k] ?? ROLE_BY_POSITION[k];
+  // An explicit null means the document assigns no role — a reserve shift, for
+  // instance. Only the absence of the array falls back to position, or "no
+  // role" would quietly become "umpire".
+  const stated = assignment.officialRoles;
+  const roleAt = k => Array.isArray(stated) ? stated[k] : ROLE_BY_POSITION[k];
   const fromRefs = () => (assignment.officialRefs || []).map((ref, k) => {
     const out = { reference: String(ref), unresolved: true };
     const role = roleAt(k);
@@ -91,7 +97,7 @@ function candidateOf(assignment, index, documentId, roster) {
 
 export function buildEnvelope(options) {
   const {
-    extraction, roster = null, competitionId, sourceDocument,
+    extraction, roster = null, competitionId, sourceDocument, competitionProfile = null,
     dates = null, allDates = false, coverageMode = 'PATCH', baseRevision = 0,
     adapterId = 'pdf.session_resource_grid', adapterVersion = '0.1.0', batchId = uuid()
   } = options;
@@ -142,5 +148,21 @@ export function buildEnvelope(options) {
     coverage
   };
   if (issues.length) envelope.issues = issues;
+  if (competitionProfile) {
+    // The schema admits no new top-level fields, and rightly: the profile is a
+    // statement by the operator about which event this batch targets, so it
+    // travels in a namespaced extension and the resolver decides what to do
+    // with it. The key the operator chose is kept, not just its name.
+    envelope.extensions = {
+      'ttr:competition_profile': {
+        external_key: competitionProfile.key,
+        name: competitionProfile.name,
+        event_type: competitionProfile.event_type,
+        country: competitionProfile.country ?? null,
+        dates: competitionProfile.dates ?? null,
+        declared_by: 'operator'
+      }
+    };
+  }
   return envelope;
 }

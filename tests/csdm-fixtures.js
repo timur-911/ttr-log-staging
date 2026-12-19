@@ -86,7 +86,18 @@ const separatorVariants = [page(1, [
   it('11:05', 167, 126), it('28,4,10', 219, 126)
 ])];
 
+// I. A reserve column printed a line above the table headings, as two issuers
+// do, next to a team tie that gives a table its own rotating reserve.
+const reserveShiftAndTableReserve = [page(1, [
+  it('R Hall 1', 491, 97),
+  it('Start time', 59, 104), it('Table 1', 103, 104), it('Table 2', 142, 104),
+  it('AAA-BBB', 101, 118), it('CCC-DDD', 140, 118),
+  it('10:00', 65, 124),
+  it('28,4,10', 103, 132), it('24,3', 142, 132), it('11,33', 489, 132)
+])];
+
 module.exports = {
+  reserveShiftAndTableReserve,
   separatorVariants,
   numericGridRosterRight,
   tieAboveTimeAboveOfficials,
