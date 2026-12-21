@@ -97,12 +97,12 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 .report-form .types button{display:grid;gap:4px;min-height:50px;font-size:15px;align-content:center}
 .type-hint{font-size:12px;color:#aab9c9;font-weight:400}
 .types .active .type-hint{color:inherit;opacity:.85}
-.report-form .review-decision-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 22px}
+
 .notes-field{margin:18px 0 16px;max-width:620px}
 .notes-field textarea{min-height:80px}
 #saveReview{font-size:17px;padding:13px 24px}
 #scheduleEdit>summary{text-decoration:underline;text-underline-offset:3px}
-@media(max-width:740px){.form-grid,.report-form .review-decision-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form .types{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form h2{font-size:20px}}
+@media(max-width:740px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form .types{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form h2{font-size:20px}}
 .score-row{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:start;margin-top:14px}.games-field{min-width:160px}.games-field select{height:46px;font-size:16px}
 .ov-select select{width:420px}@media(max-width:740px){.ov-select,.ov-select select{width:100%}}
 .games-field select{width:72px;height:46px;font-size:18px;text-align:center}
