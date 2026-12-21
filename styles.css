@@ -106,3 +106,4 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 .score-row{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:start;margin-top:14px}.games-field{min-width:160px}.games-field select{height:46px;font-size:16px}
 .ov-select select{width:420px}@media(max-width:740px){.ov-select,.ov-select select{width:100%}}
 .games-field select{width:72px;height:46px;font-size:18px;text-align:center}
+.ov-import-panel{width:100%;border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px}.ov-import-panel h3{margin:0}

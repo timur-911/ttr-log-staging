@@ -29,7 +29,7 @@
  function wire(){
   if(wired)return;wired=true;
   const btn=$('ovImport');
-  if(btn)btn.addEventListener('click',()=>{location.href='index.html#schedule-import';});
+  if(btn)btn.addEventListener('click',()=>{const pnl=$('ovImportPanel');if(!pnl)return;pnl.hidden=!pnl.hidden;btn.setAttribute('aria-expanded',String(!pnl.hidden));if(!pnl.hidden)$('pdfFile')?.focus();});
   const note=$('ovImportNote'),soon=label=>()=>{if(note)note.textContent=label+' import is not available yet.';};
   $('ovImportGeneral')?.addEventListener('click',soon('General schedule'));
   $('ovImportDaily')?.addEventListener('click',soon('Daily schedule'));

@@ -114,7 +114,7 @@ async function fetchRefs(allowCache=false){
  const read=(table,modify)=>dataset(table,modify,allowCache).then(x=>x.data);
  const entry=page==='entry', dash=page==='dashboard', full=page==='journal'||page==='export';
  return Promise.all([
- entry?read('teams',q=>q.order('code')):[],
+ entry||page==='tournament'?read('teams',q=>q.order('code')):[],
  entry||dash||full?read('players',q=>q.order('id')):[],
  entry||dash?read('competition_entries',q=>q.eq('competition_id',C).order('player_id')):[],
  read('officials',q=>q.order('id')),
@@ -427,7 +427,7 @@ function targetChange(){
  syncOutcome();
 }
 function resetReview(){editing=null;version=null;pendingId=null;for(const id of ['challenger','subject','caller','outcome','angle','height','visibility','game','scoreA','scoreB','notes'])$(id).value='';$('p2p').checked=false;$('target').value='official';selectType(null);$('saveReview').textContent='Save TTR challenge';$('cancelEdit').hidden=true;renderMatchCount();}
-function initForm(){setTimeout(()=>window.TTROverview?.openImportFromHash(),0);let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-staging-context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=!can('schedule.manage');}
+function initForm(){let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-staging-context-'+user.id)||'{}')}catch{}let dates=[...new Set(matches.map(m=>m.match_date))];let today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());opts('day',dates.map((d,i)=>[d,`Day ${i+1} · ${d}`]),saved.day|| (dates.includes(today)?today:dates[0]));$('table').value=saved.table||'1';$('types').innerHTML=types.map(t=>`<button type="button" data-id="${t.id}">${esc(t.label)}</button>`).join('');$('types').querySelectorAll('button').forEach(b=>b.onclick=()=>selectType(Number(b.dataset.id)));context();if(saved.match){$('match').value=saved.match;selectMatch();}resetReview();$('scheduleEdit').hidden=!can('schedule.manage');}
 async function start(session){
  if(loading||leaving)return;
  loading=true;const cycle=++authCycle;authView('initializing','Checking access…');resetLoginLogAccess();
