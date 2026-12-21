@@ -2,12 +2,12 @@
 (function(root){
  const LIB=Object.freeze({pdf:{url:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',global:'pdfjsLib',valid:x=>typeof x?.getDocument==='function'},xlsx:{url:'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',global:'XLSX',valid:x=>typeof x?.utils?.book_new==='function'&&typeof x?.writeFile==='function'}});
  const pending=new Map(),prefetched=new Set();
- const pages=Object.freeze({"tournament.html":["schedule-import.js?v=0.9.0-rc11-role"],"index.html":[],"journal.html":[],"dashboard.html":["dashboard-bundle.js?v=0.9.0-rc10"],"statistics.html":["statistics-bundle.js?v=0.9.0-rc10"],"export.html":[],"login-log.html":[]});
+ const pages=Object.freeze({"tournament.html":["schedule-import.js?v=0.9.0-rc11-role"],"index.html":[],"journal.html":[],"dashboard.html":["dashboard-bundle.js?v=0.9.0-rc10","statistics-bundle.js?v=0.9.0-rc10"],"statistics.html":[],"export.html":[],"login-log.html":[]});
  const pageTasks=new Map(),scriptTasks=new Map();
  const definitions=Object.freeze({
   tournament:[{src:'schedule-import.js?v=0.9.0-rc11-role',asset:'schedule-import.js',valid:()=>typeof root.parseSchedulePages==='function'&&typeof document.getElementById('pdfFile')?.onchange==='function'}],
-  dashboard:[{src:'dashboard-bundle.js?v=0.9.0-rc10',asset:'dashboard-bundle.js',valid:()=>typeof root.renderTTRDashboard==='function'&&typeof root.restoreDashboardState==='function'&&typeof root.TTRAnalytics?.normalizeReviews==='function'}],
-  statistics:[{src:'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js',asset:'d3',valid:()=>typeof root.d3?.csvParseRows==='function'&&typeof root.d3?.select==='function'},{src:'statistics-bundle.js?v=0.9.0-rc10',asset:'statistics-bundle.js',valid:()=>typeof root.renderAngleViz==='function'&&typeof root.restoreAngleState==='function'}]
+  dashboard:[{src:'dashboard-bundle.js?v=0.9.0-rc10',asset:'dashboard-bundle.js',valid:()=>typeof root.renderTTRDashboard==='function'&&typeof root.restoreDashboardState==='function'&&typeof root.TTRAnalytics?.normalizeReviews==='function'},{src:'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js',asset:'d3',valid:()=>typeof root.d3?.csvParseRows==='function'&&typeof root.d3?.select==='function'},{src:'statistics-bundle.js?v=0.9.0-rc10',asset:'statistics-bundle.js',valid:()=>typeof root.renderAngleViz==='function'&&typeof root.restoreAngleState==='function'}],
+  statistics:[]
  });
  function pageScript(spec){
   const {src,asset,valid}=spec;

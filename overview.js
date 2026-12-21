@@ -82,3 +82,18 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
+// Operational Dashboard: "Service Toss Angle" tab (panel moved from Statistics).
+(function(){
+ function start(){
+  const sec=document.getElementById('dashboard'),tab=document.getElementById('dashTabAngle'),panel=document.getElementById('dashAnglePanel');
+  if(!sec||!tab||!panel)return;
+  const themes=()=>[...sec.querySelectorAll('[data-dash-theme]')];
+  function setAngle(on){
+   sec.classList.toggle('angle-mode',on);panel.hidden=!on;tab.classList.toggle('active',on);tab.setAttribute('aria-selected',String(on));tab.tabIndex=on?0:-1;
+   for(const b of themes()){const sel=!on&&b.classList.contains('active');b.setAttribute('aria-selected',String(sel));}
+  }
+  tab.addEventListener('click',()=>setAngle(true));
+  for(const b of themes())b.addEventListener('click',()=>setAngle(false),true);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
