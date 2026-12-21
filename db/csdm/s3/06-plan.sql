@@ -52,7 +52,7 @@ DECLARE
 BEGIN
  SELECT * INTO bt FROM csdm.import_batch WHERE id = p_batch FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'unknown batch %', p_batch; END IF;
- IF bt.status NOT IN ('VALIDATING','PREVIEW_READY','WAITING_RESOLUTION','NORMALIZED') THEN RAISE EXCEPTION 'batch is % and cannot be planned', bt.status; END IF;
+ IF bt.status NOT IN ('VALIDATING','PREVIEW_READY','WAITING_RESOLUTION','NORMALIZED','STALE') THEN RAISE EXCEPTION 'batch is % and cannot be planned', bt.status; END IF;
  SELECT * INTO cs FROM csdm.competition_state WHERE competition_id = bt.competition_id;
  -- A plan is a diff against one state; it is built against the current one.
  IF p_base_revision IS DISTINCT FROM cs.revision_no THEN
@@ -61,7 +61,7 @@ BEGIN
  END IF;
 
  -- Resolution first, against the aliases and decisions as they are now.
- IF bt.status = 'PREVIEW_READY' THEN UPDATE csdm.import_batch SET status = 'VALIDATING' WHERE id = p_batch; END IF;
+ IF bt.status IN ('PREVIEW_READY','STALE') THEN UPDATE csdm.import_batch SET status = 'VALIDATING' WHERE id = p_batch; END IF;
  res := csdm.resolve_batch(p_batch);
  IF res->>'status' <> 'VALIDATING' THEN RETURN res; END IF;
 
@@ -171,7 +171,9 @@ BEGIN
   ELSE
    UPDATE s3_p_duty SET id = cur.id, before = jsonb_build_object('duty_kind', cur.duty_kind, 'local_date', cur.local_date,
      'local_time', to_char(cur.local_time,'HH24:MI:SS'), 'timezone', cur.timezone,
-     'starts_at', to_char(cur.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'resource_code', cur.resource_code, 'status', cur.status)
+     'starts_at', to_char(cur.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+     -- the same resource under the plan's own key, so that a reused legacy table compares equal
+     'resource_code', coalesce((SELECT x.code FROM s3_p_res x WHERE x.id = cur.resource_id), cur.resource_code), 'status', cur.status)
    WHERE code = r.code;
    UPDATE s3_p_duty SET op = CASE WHEN before = after THEN 'none' ELSE 'update' END WHERE code = r.code;
   END IF;
@@ -200,15 +202,6 @@ BEGIN
  WHERE d.after->>'local_time' IS NOT NULL
  GROUP BY a.official_id, d.after->>'local_date', d.after->>'local_time' HAVING count(DISTINCT a.duty_code) > 1
  ON CONFLICT (key) DO NOTHING;
- INSERT INTO s3_p_issue
- SELECT 'busy-held:'||a.official_id||':'||db.code, 'V08_DUTY_CONFLICT', 'blocker', array_agg(DISTINCT a.candidate),
-        jsonb_build_object('official_id', a.official_id, 'held_duty', db.code, 'planned_duty', min(a.duty_code))
- FROM s3_p_asg a JOIN s3_p_duty d ON d.code = a.duty_code
- JOIN csdm.duty_block db ON db.competition_id = bt.competition_id AND db.status <> 'cancelled' AND db.local_date = (d.after->>'local_date')::date
-   AND db.local_time = (d.after->>'local_time')::time AND db.code NOT IN (SELECT code FROM s3_p_duty)
- JOIN csdm.assignment x ON x.target_duty_id = db.id AND x.official_id = a.official_id AND x.status IN ('planned','confirmed')
- GROUP BY a.official_id, db.code ON CONFLICT (key) DO NOTHING;
-
  -- §4 SNAPSHOT: within the declared dates, a duty block an earlier document
  -- asserted and this one does not is a proposed cancellation. Each is named
  -- with the document that asserted it.
@@ -238,6 +231,18 @@ BEGIN
       'duties', snap));
   END IF;
  END IF;
+
+ -- V08 against duty blocks already held, except those this plan cancels.
+ INSERT INTO s3_p_issue
+ SELECT 'busy-held:'||a.official_id||':'||db.code, 'V08_DUTY_CONFLICT', 'blocker', array_agg(DISTINCT a.candidate),
+        jsonb_build_object('official_id', a.official_id, 'held_duty', db.code, 'planned_duty', min(a.duty_code))
+ FROM s3_p_asg a JOIN s3_p_duty d ON d.code = a.duty_code
+ JOIN csdm.duty_block db ON db.competition_id = bt.competition_id AND db.status <> 'cancelled' AND db.local_date = (d.after->>'local_date')::date
+   AND db.local_time = (d.after->>'local_time')::time AND db.code NOT IN (SELECT code FROM s3_p_duty)
+   -- a block this plan cancels no longer holds anyone
+   AND db.id NOT IN (SELECT (z->>'id')::uuid FROM jsonb_array_elements(snap) z)
+ JOIN csdm.assignment x ON x.target_duty_id = db.id AND x.official_id = a.official_id AND x.status IN ('planned','confirmed')
+ GROUP BY a.official_id, db.code ON CONFLICT (key) DO NOTHING;
 
  -- Sync the plan's own issues: same key, same row; gone, closed.
  UPDATE s3_p_issue SET detail = detail || jsonb_build_object('origin','plan','key',key,'candidates',to_jsonb(candidates));
@@ -283,11 +288,14 @@ BEGIN
     'assignments_cancelled', (SELECT coalesce(sum(jsonb_array_length(x->'crew')),0) FROM jsonb_array_elements(snap) x)));
  dig := csdm.plan_digest(payload);
 
- -- The same inputs give the same plan: hand back the live one.
- SELECT id INTO plan FROM csdm.import_plan WHERE batch_id = p_batch AND digest = dig AND expires_at > now() ORDER BY created_at DESC LIMIT 1;
+ -- The same inputs give the same plan: hand back the live one, if it is the
+ -- batch's latest. After a different plan, the same digest is a new row, so
+ -- "latest" always means what the person last saw.
+ SELECT id INTO plan FROM (SELECT id, digest, expires_at FROM csdm.import_plan WHERE batch_id = p_batch ORDER BY created_at DESC, id DESC LIMIT 1) l
+  WHERE l.digest = dig AND l.expires_at > now();
  IF plan IS NULL THEN
-  INSERT INTO csdm.import_plan(competition_id, batch_id, base_revision, digest, plan_payload, permission_epoch, expires_at)
-  VALUES (bt.competition_id, p_batch, cs.revision_no, dig, payload, cs.permission_epoch, now() + interval '24 hours')
+  INSERT INTO csdm.import_plan(competition_id, batch_id, base_revision, digest, plan_payload, permission_epoch, created_at, expires_at)
+  VALUES (bt.competition_id, p_batch, cs.revision_no, dig, payload, cs.permission_epoch, clock_timestamp(), clock_timestamp() + interval '24 hours')
   RETURNING id INTO plan;
  END IF;
  UPDATE csdm.import_batch SET status = 'PREVIEW_READY' WHERE id = p_batch;

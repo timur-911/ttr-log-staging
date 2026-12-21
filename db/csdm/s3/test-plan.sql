@@ -69,8 +69,8 @@ BEGIN
  IF r3->>'digest' = r1->>'digest' THEN RAISE EXCEPTION 'FAIL a changed permission epoch kept the digest'; END IF;
  UPDATE csdm.competition_state SET permission_epoch = permission_epoch - 1 WHERE competition_id = 'synthetic-cup';
  r4 := csdm.build_plan(b, 1);
- IF r4->>'digest' <> r1->>'digest' OR r4->>'plan_id' <> r1->>'plan_id' THEN RAISE EXCEPTION 'FAIL the same inputs again gave another plan'; END IF;
- RAISE NOTICE 'PASS A3 digest stable across rebuilds, different when an input changes, back to the same plan when it changes back';
+ IF r4->>'digest' <> r1->>'digest' OR r4->>'plan_id' = r3->>'plan_id' THEN RAISE EXCEPTION 'FAIL the same inputs again gave another digest'; END IF;
+ RAISE NOTICE 'PASS A3 digest stable across rebuilds, different when an input changes, the same digest again when it changes back';
 END $$;
 -- …and when a person's decision changes what goes in.
 DO $$
