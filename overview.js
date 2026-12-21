@@ -2,7 +2,7 @@
 // Tournament page overview + New TTR helpers (UI refresh).
 (function(root){
  // 2026 WTT Champions, WTT Smash and ITTF World events (ittf.com/2026-events-calendar). Only Chengdu has data; the rest are a demo list.
- const T=(id,name,start,end,live=false)=>Object.freeze({id,name,start,end,live});
+ const T=(id,name,start,end,live=false,short=null)=>Object.freeze({id,name,start,end,live,short});
  const TOURNAMENTS=Object.freeze([
   T('wtt-champions-doha-2026','WTT Champions Doha 2026','2026-01-07','2026-01-11'),
   T('singapore-smash-2026','Singapore Smash 2026','2026-02-19','2026-03-01'),
@@ -18,13 +18,16 @@
   T('wtt-champions-germany-2026','WTT Champions Germany 2026','2026-11-03','2026-11-08'),
   T('ittf-world-youth-2026','ITTF World Youth Championships 2026 · Manama','2026-11-21','2026-11-28'),
   T('ittf-world-para-2026','ITTF World Para Championships 2026 · Pattaya','2026-11-23','2026-11-29'),
-  T('chengdu-2026','ITTF Mixed Team World Cup 2026 · Chengdu','2026-11-29','2026-12-06',true)
+  T('chengdu-2026','ITTF Mixed Team World Cup 2026 · Chengdu','2026-11-29','2026-12-06',true,'ITTF Mixed Team World Cup 2026')
  ]);
  const LIVE='chengdu-2026';
  let lastData=null;
  const $=id=>document.getElementById(id);
  const fmt=d=>{if(!d)return '—';const x=new Date(d+'T00:00:00Z');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});};
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
+ const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+ const dm=d=>{const[y,m,dd]=d.split('-').map(Number);return{y,t:dd+' '+MON[m-1]};};
+ function headerText(x){const a=dm(x.start);const name=x.short||x.name;if(!x.end)return name+' | '+a.t+' '+a.y;const b=dm(x.end);return name+' | '+a.t+(a.y!==b.y?' '+a.y:'')+' — '+b.t+' '+b.y;}
  let wired=false;
  function wire(){
   if(wired)return;wired=true;
@@ -42,7 +45,7 @@
  function render(data){
   if(!$('ovStart'))return;wire();
   lastData=data;const sel=$('ovTournament');
-  if(sel&&!sel.options.length){for(const x of TOURNAMENTS)sel.append(new Option(x.name+(x.live?'':' (demo)'),x.id));sel.value=LIVE;sel.addEventListener('change',()=>render(lastData));}
+  if(sel&&!sel.options.length){for(const x of TOURNAMENTS)sel.append(new Option(x.name+(x.live?'':' (demo)'),x.id));const saved=root.TTREventHeader?.current();sel.value=TOURNAMENTS.some(x=>x.id===saved)?saved:LIVE;sel.addEventListener('change',()=>{const x=TOURNAMENTS.find(y=>y.id===sel.value);if(x)root.TTREventHeader?.set(x.id,headerText(x));render(lastData);});}
   const t=TOURNAMENTS.find(x=>x.id===sel?.value)||TOURNAMENTS.find(x=>x.live);
   const note=$('ovDemoNote');if(note)note.hidden=t.live;
   if(!t.live){$('ovStart').textContent=fmt(t.start);$('ovEnd').textContent=fmt(t.end);$('ovTables').textContent='—';$('ovOfficialsCount').textContent='';
