@@ -140,7 +140,8 @@ BEGIN
   THEN RAISE EXCEPTION 'FAIL % batch row', g.name; END IF;
   IF NOT EXISTS (SELECT 1 FROM csdm.batch_document bd JOIN csdm.source_document sd ON sd.id=bd.document_id
      WHERE bd.batch_id=b AND sd.sha256=g.docs->0->>'sha256' AND sd.byte_count=(g.docs->0->>'byte_count')::bigint
-       AND sd.issuer='synthetic-referee' AND bd.source_type=g.env->'source_documents'->0->>'source_type')
+       AND sd.issuer='synthetic-referee' AND bd.source_type=g.env->'source_documents'->0->>'source_type'
+       AND bd.local_id=g.env->'source_documents'->0->>'local_id')
   THEN RAISE EXCEPTION 'FAIL % source document', g.name; END IF;
   IF (SELECT array_agg(detail->>'to' ORDER BY id) FROM csdm.audit_event WHERE batch_id=b AND event_type='S3_BATCH_STATUS') <> ARRAY['RECEIVED','NORMALIZED']
   THEN RAISE EXCEPTION 'FAIL % status changes not audited', g.name; END IF;

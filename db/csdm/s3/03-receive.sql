@@ -18,7 +18,8 @@ DO $$ BEGIN
  OR current_setting('server_version_num')::int/10000 <> 17
  OR to_regclass('csdm.import_batch') IS NULL
  OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='csdm' AND table_name='duty_block' AND column_name='local_time')
- THEN RAISE EXCEPTION 'S3 receive requires S2 and S3 §6.1 on an explicit isolated PostgreSQL 17 restore'; END IF;
+ OR NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='csdm' AND table_name='batch_document' AND column_name='local_id')
+ THEN RAISE EXCEPTION 'S3 receive requires S2, S3 §6.1 and batch_document.local_id on an explicit isolated PostgreSQL 17 restore'; END IF;
 END $$;
 SET LOCAL search_path=pg_catalog,public;
 
@@ -352,8 +353,8 @@ BEGIN
   INSERT INTO csdm.audit_event(competition_id, batch_id, actor_id, event_type, detail)
   VALUES (comp, b, actor, 'S3_BATCH_STATUS', jsonb_build_object('to','RECEIVED'));
 
-  INSERT INTO csdm.batch_document(competition_id, batch_id, document_id, source_type)
-  SELECT comp, b, (docmap->>(x->>'local_id'))::uuid, x->>'source_type' FROM jsonb_array_elements(envelope->'source_documents') x;
+  INSERT INTO csdm.batch_document(competition_id, batch_id, document_id, source_type, local_id)
+  SELECT comp, b, (docmap->>(x->>'local_id'))::uuid, x->>'source_type', x->>'local_id' FROM jsonb_array_elements(envelope->'source_documents') x;
 
   -- One row per candidate, the candidate exactly as stated.
   INSERT INTO csdm.candidate(competition_id, batch_id, candidate_key, entity_kind, assertion)
@@ -379,7 +380,7 @@ BEGIN
   INSERT INTO csdm.audit_event(competition_id, batch_id, actor_id, event_type, detail)
   VALUES (comp, b, actor, 'S3_BATCH_RECEIVED', jsonb_build_object(
     'envelope_sha256', dig, 'adapter_batch_id', envelope->>'batch_id',
-    'documents', docmap, 'coverage', envelope->'coverage', 'extensions', coalesce(envelope->'extensions','{}'),
+    'coverage', envelope->'coverage', 'extensions', coalesce(envelope->'extensions','{}'),
     'candidates', n_cand, 'issues', counts));
   INSERT INTO csdm.audit_event(competition_id, batch_id, actor_id, event_type, detail)
   VALUES (comp, b, actor, 'S3_BATCH_STATUS', jsonb_build_object('from','RECEIVED','to','NORMALIZED','extraction','adapter'));
