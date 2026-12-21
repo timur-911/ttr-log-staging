@@ -109,3 +109,4 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 .ov-import-panel{width:100%;border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:10px}.ov-import-panel h3{margin:0}
 .dash-theme-tabs{grid-template-columns:repeat(5,minmax(0,1fr))}#dashboard.angle-mode>:not(.row.between):not(.dash-theme-tabs):not(#dashAnglePanel){display:none!important}#dashboard.angle-mode .dash-theme-tabs [data-dash-theme].active{background:#101722;color:inherit;border-color:var(--line)}#dashTabAngle.active{background:var(--accent);color:#112b29;border-color:var(--accent)}.dash-angle-panel{border-top:0;margin-top:8px;padding-top:0}@media(max-width:740px){.dash-theme-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ov-select select{width:480px}.ov-appoint li{align-items:center}.ov-appoint select{padding:6px 10px;font-size:14px}
+.score-boxes select.points-select{width:72px;height:46px;font-size:18px;text-align:center}
