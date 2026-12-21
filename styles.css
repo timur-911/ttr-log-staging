@@ -55,3 +55,51 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 .forgot-pass summary:hover,.forgot-pass summary:focus-visible{text-decoration:underline}
 .forgot-pass p{margin:8px 0 0 18px;font-size:14px;color:#333}
 @media(max-width:560px){body:has(#login:not([hidden])) main{padding:32px 20px}body:has(#login:not([hidden])) h1{font-size:32px;margin-bottom:28px}.login-screen{max-width:none}}
+/* Header + tournament overview (UI refresh) */
+.site-bar{display:flex;align-items:baseline;gap:12px 48px;flex-wrap:wrap}
+.site-bar h1{margin:5px 0}
+.regs-link{color:inherit;font-size:20px;text-decoration:underline;text-underline-offset:3px}
+.regs-link:hover{color:var(--accent)}
+.logout-link{margin-left:auto;background:none;border:0;padding:6px 0;font-size:14px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.logout-link:hover{color:var(--accent)}
+#identity{margin-top:8px;font-size:17px;color:#c5d0de}
+.overview{display:grid;gap:18px}
+.ov-top{display:flex;flex-wrap:wrap;gap:14px 56px;align-items:center}
+.ov-select select{font-size:18px;padding:11px 14px;min-width:260px;max-width:100%}
+.ov-facts{display:flex;flex-wrap:wrap;gap:12px 40px;margin:0}
+.ov-facts div{display:grid;gap:2px}
+.ov-facts dt{font-size:13px;color:#aab9c9}
+.ov-facts dd{margin:0;font-size:18px;font-weight:600}
+.ov-cols{display:grid;grid-template-columns:minmax(240px,1fr) minmax(0,2fr);gap:12px 56px;align-items:start}
+.ov-right{display:grid;gap:8px}
+.ov-block{margin:0}
+.ov-block summary{font-size:17px;padding:4px 0}
+.ov-list{list-style:none;margin:8px 0 0;padding:0;max-height:300px;overflow:auto;border-top:1px solid var(--line)}
+.ov-list li{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:14px}
+.ov-code{color:#aab9c9;font-variant-numeric:tabular-nums}
+.ov-day{font-weight:600}
+.ov-note{font-size:13px;margin:8px 0 0}
+.ov-import{justify-self:start;font-size:17px;padding:12px 20px}
+#entry>.overview{margin:0 0 22px;padding:0 0 22px;background:none;border:0;border-radius:0;border-bottom:1px solid var(--line)}
+@media(max-width:740px){.ov-cols{grid-template-columns:1fr}.ov-top{gap:12px}.ov-facts{gap:10px 24px}.site-bar{gap:6px 18px}.regs-link{font-size:16px}}
+/* TTR Challenge Report form (UI refresh, sketch 3) */
+.event-line{display:block;font-size:13px;letter-spacing:.02em}
+.ov-title{margin:0;font-size:22px}
+.report-form h2{font-size:24px;font-weight:800;margin:30px 0 14px}
+.report-form>.row:first-child h2{margin-top:4px}
+.form-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 22px;align-items:end}
+.form-grid>label>select,.form-grid>label>input{height:46px;font-size:16px}
+.score-field{display:grid;gap:6px;font-size:13px;color:#c5d0de}
+.score-boxes{display:flex;align-items:center;gap:8px}
+.score-boxes input{width:64px;height:46px;text-align:center;font-size:18px}
+.score-field small{font-size:12px}
+.report-form .types{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.report-form .types button{display:grid;gap:4px;min-height:50px;font-size:15px;align-content:center}
+.type-hint{font-size:12px;color:#aab9c9;font-weight:400}
+.types .active .type-hint{color:inherit;opacity:.85}
+.report-form .review-decision-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 22px}
+.notes-field{margin:18px 0 16px;max-width:620px}
+.notes-field textarea{min-height:80px}
+#saveReview{font-size:17px;padding:13px 24px}
+#scheduleEdit>summary{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:740px){.form-grid,.report-form .review-decision-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form .types{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form h2{font-size:20px}}

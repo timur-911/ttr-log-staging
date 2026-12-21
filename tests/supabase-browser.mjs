@@ -59,7 +59,7 @@ const own=a=>rows().find(r=>r.created_by===accounts[a].id);
 const snapshot=()=>JSON.stringify(rows());
 const count=()=>rows().length;
 const role=(a,r)=>sql("update public.profiles set role="+lit(r)+" where user_id="+lit(accounts[a].id)+";");
-const fill=async(p,n)=>{const d=p.locator('details').filter({has:p.locator('#notes')});if(!await d.locator('#notes').isVisible())await d.locator('summary').click();await p.locator('#notes').fill(n);};
+const fill=async(p,n)=>{await p.locator('#notes').fill(n);};
 async function create(p,n,expect=true){
  await p.locator('#day').selectOption('2026-12-01');await p.locator('#table').selectOption('1');await p.locator('#match').selectOption(String(slot1));
  await p.locator('#types button[data-id="1"]').click();await p.locator('#challenger').selectOption('1');await p.locator('#caller').selectOption('U');await p.locator('#decision').selectOption('12');await p.locator('#outcome').selectOption('unsuccessful');await fill(p,n);

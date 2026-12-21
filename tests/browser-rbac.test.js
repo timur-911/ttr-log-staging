@@ -35,7 +35,7 @@ async function scenario(id,title,fn){
  finally{await ctx.close();}
 }
 async function selectFirstMatch(p){const id=await p.locator('#match option').evaluateAll(xs=>xs.find(x=>x.value)?.value);assert.ok(id,'scheduled match option');await p.locator('#match').selectOption(id);}
-async function fillNotes(p,notes){await p.locator('details').filter({has:p.locator('#notes')}).locator('summary').click();await p.locator('#notes').fill(notes);}
+async function fillNotes(p,notes){await p.locator('#notes').fill(notes);}
 async function create(p,notes){
  await selectFirstMatch(p);
  await p.locator('#types button[data-id="1"]').click();
