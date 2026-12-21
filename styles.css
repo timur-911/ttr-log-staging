@@ -34,3 +34,24 @@ nav a{font:inherit;border:1px solid var(--line);border-radius:7px;padding:11px;b
 #accessMode{font-size:12px;margin:4px 0 0;color:#aab9c9}#accessNotice{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:7px;padding:10px 12px;margin:10px 0;color:#eef3f8;background:var(--panel)}
 
 .staging-banner{background:#513a19;color:#ffe0a0;border:1px solid #d69e36;padding:12px;border-radius:8px;margin-bottom:16px;font-size:13px}
+/* Login screen (UI refresh) */
+.sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+body:has(#login:not([hidden])){background:#e4e4e4;color:#111;color-scheme:light}
+body:has(#login:not([hidden])) header>small,body:has(#login:not([hidden])) #identity,body:has(#login:not([hidden])) #accessMode{display:none!important}
+body:has(#login:not([hidden])) main{padding:56px 40px}
+body:has(#login:not([hidden])) h1{font-size:46px;font-weight:800;letter-spacing:-.01em;color:#000;margin:0 0 36px}
+body:has(#login:not([hidden])) #status:empty{display:none}
+body:has(#login:not([hidden])) #status{color:#111}
+body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
+.login-screen{background:none;border:0;border-radius:0;padding:0;margin:0;max-width:300px}
+.login-form{display:grid;gap:12px}
+.login-form input{width:100%;background:#fff;color:#111;border:1px solid #9a9a9a;border-radius:0;padding:12px 18px;font-size:19px}
+.login-form input::placeholder{color:#111;opacity:1}
+.login-form input:focus{outline:2px solid #111;outline-offset:0}
+.login-form button.primary{justify-self:start;background:#111;color:#fff;border:1px solid #111;border-radius:0;padding:10px 22px;font-size:16px;margin-top:2px}
+.forgot-pass{margin:14px 0 0;color:#111;font-size:18px}
+.forgot-pass summary{list-style:none;padding-left:18px;cursor:pointer;width:max-content}
+.forgot-pass summary::-webkit-details-marker{display:none}
+.forgot-pass summary:hover,.forgot-pass summary:focus-visible{text-decoration:underline}
+.forgot-pass p{margin:8px 0 0 18px;font-size:14px;color:#333}
+@media(max-width:560px){body:has(#login:not([hidden])) main{padding:32px 20px}body:has(#login:not([hidden])) h1{font-size:32px;margin-bottom:28px}.login-screen{max-width:none}}
