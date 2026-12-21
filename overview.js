@@ -46,7 +46,7 @@
   const t=TOURNAMENTS.find(x=>x.id===sel?.value)||TOURNAMENTS.find(x=>x.live);
   const note=$('ovDemoNote');if(note)note.hidden=t.live;
   if(!t.live){$('ovStart').textContent=fmt(t.start);$('ovEnd').textContent=fmt(t.end);$('ovTables').textContent='—';$('ovOfficialsCount').textContent='';
-   for(const id of ['ovOfficials','ovDays']){const l=$(id);l.replaceChildren(el('li','muted','No data for this tournament yet.'));}
+   for(const id of ['ovOfficials','ovDays','ovAppoint']){const l0=$(id);if(!l0)continue;const l=$(id);l.replaceChildren(el('li','muted','No data for this tournament yet.'));}
    const imp=$('ovImports');if(imp)imp.hidden=true;return;}
   const matches=Array.isArray(data?.matches)?data.matches:[],officials=Array.isArray(data?.officials)?data.officials:[];
   const dates=[...new Set(matches.map(m=>m.match_date).filter(Boolean))].sort();
@@ -54,13 +54,26 @@
   $('ovStart').textContent=fmt(t.start);
   $('ovEnd').textContent=fmt(t.end);
   $('ovTables').textContent=String(tables.size||2);
+  const roster=(root.TTRRoster||{})[t.id]||null;
   const list=$('ovOfficials');list.replaceChildren();
-  $('ovOfficialsCount').textContent=officials.length?'('+officials.length+')':'';
-  for(const o of officials){const li=el('li');li.append(el('span','',o.name||'—'));if(o.association_code)li.append(el('span','ov-code',o.association_code));list.append(li);}
-  if(!officials.length)list.append(el('li','muted','No match officials loaded.'));
+  if(roster){
+   $('ovOfficialsCount').textContent='('+roster.length+')';
+   for(const o of roster){const li=el('li');li.append(el('span','',o.name));li.append(el('span','ov-code',[o.role,o.country].filter(Boolean).join(' · ')));list.append(li);}
+  }else{
+   $('ovOfficialsCount').textContent=officials.length?'('+officials.length+')':'';
+   for(const o of officials){const li=el('li');li.append(el('span','',o.name||'—'));if(o.association_code)li.append(el('span','ov-code',o.association_code));list.append(li);}
+   if(!officials.length)list.append(el('li','muted','No match officials loaded.'));
+  }
+  const ttr=(roster||[]).filter(o=>o.role==='TTR Match Official');
   const days=$('ovDays');days.replaceChildren();
-  dates.forEach((d,i)=>{const n=matches.filter(m=>m.match_date===d);const tb=[...new Set(n.map(m=>m.table_number))].sort();const li=el('li');li.append(el('span','ov-day','Day '+(i+1)+' · '+fmt(d)));li.append(el('span','muted',n.length+' team matches · Table'+(tb.length>1?'s ':' ')+tb.join(' & ')));days.append(li);});
-  if(!dates.length)days.append(el('li','muted','No competition dates in the schedule yet.'));
+  const span=[];for(let d=new Date(t.start+'T00:00:00Z'),e=new Date((t.end||t.start)+'T00:00:00Z');d<=e;d.setUTCDate(d.getUTCDate()+1))span.push(d.toISOString().slice(0,10));
+  span.forEach((d,i)=>{const on=ttr.filter(o=>!o.days||(o.days[0]<=d&&d<=o.days[1])).map(o=>o.name);const li=el('li');li.append(el('span','ov-day','Day '+(i+1)+' · '+fmt(d)));li.append(el('span',on.length?'':'muted',on.length?on.join(', '):'No TTR match official'));days.append(li);});
+  if(!ttr.length)days.replaceChildren(el('li','muted','No TTR match officials in the roster.'));
+  const ap=$('ovAppoint');
+  if(ap){ap.replaceChildren();let saved={};try{saved=JSON.parse(localStorage.getItem('ttr-mo-tables-v1:'+t.id)||'{}')||{};}catch{}
+   for(const o of ttr){const li=el('li');li.append(el('span','',o.name));const s=document.createElement('select');s.setAttribute('aria-label','Table for '+o.name);for(const [v,l] of [['','Not assigned'],['1','Table 1'],['2','Table 2']])s.append(new Option(l,v));s.value=saved[o.name]||'';
+    s.addEventListener('change',()=>{saved[o.name]=s.value;try{localStorage.setItem('ttr-mo-tables-v1:'+t.id,JSON.stringify(saved));}catch{}});li.append(s);ap.append(li);}
+   if(!ttr.length)ap.append(el('li','muted','No TTR match officials in the roster.'));}
   const imp=$('ovImports');if(imp)imp.hidden=!data?.canImport;
  }
  root.TTROverview=Object.freeze({render,openImportFromHash});
