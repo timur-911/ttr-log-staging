@@ -72,16 +72,13 @@
  function start(){const box=document.getElementById('types');if(!box)return;apply(box);new MutationObserver(()=>apply(box)).observe(box,{childList:true});}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
-// Games score (sets won A : B) drives the stored game number: game = A + B + 1 (1..7).
+// Games score (sets won A : B) is display-only for now: it is not saved. The hidden #game keeps an existing record's game number on edit.
 (function(){
  function start(){
-  const g=document.getElementById('game'),a=document.getElementById('gamesA'),b=document.getElementById('gamesB'),hint=document.getElementById('gameHint');
+  const g=document.getElementById('game'),a=document.getElementById('gamesA'),b=document.getElementById('gamesB');
   if(!g||!a||!b||g.type!=='hidden')return;
   const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');
-  const show=()=>{const n=d.get.call(g);if(hint)hint.textContent=n?'Game '+n+' of the match':'Games won in the match';};
-  Object.defineProperty(g,'value',{configurable:true,get(){return d.get.call(g);},set(x){d.set.call(g,x);const n=Number(x);if(!x||a.value===''||b.value===''||Number(a.value)+Number(b.value)+1!==n){a.value='';b.value='';}show();}});
-  const sync=()=>{d.set.call(g,a.value!==''&&b.value!==''?String(Number(a.value)+Number(b.value)+1):'');show();};
-  a.addEventListener('change',sync);b.addEventListener('change',sync);
+  Object.defineProperty(g,'value',{configurable:true,get(){return d.get.call(g);},set(x){d.set.call(g,x);a.value='';b.value='';}});
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
