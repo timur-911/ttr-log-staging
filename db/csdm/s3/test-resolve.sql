@@ -78,7 +78,9 @@ DECLARE props jsonb; r jsonb;
 BEGIN
  props := csdm.alias_proposals(pg_temp.batch('tie-above-time'));
  IF jsonb_array_length(props) <> 5 THEN RAISE EXCEPTION 'FAIL proposals: %', props; END IF;
- PERFORM csdm.approve_aliases('synthetic-cup', (SELECT jsonb_agg(jsonb_build_object('raw_key', p->>'raw_key', 'official_id', 1 + n % 3, 'reason', 'reviewed list')) FROM jsonb_array_elements(props) WITH ORDINALITY AS x(p, n)));
+ PERFORM csdm.approve_aliases('synthetic-cup', (SELECT jsonb_agg(jsonb_build_object('raw_key', p->>'raw_key',
+     -- the fixture has three officials: each crew gets three different people
+     'official_id', ('{"4":2,"10":3,"24":1,"3":2,"1":3}'::jsonb)->(p->>'raw_key'), 'reason', 'reviewed list')) FROM jsonb_array_elements(props) p));
  r := csdm.resolve_batch(pg_temp.batch('tie-above-time'));
  IF r->>'status' <> 'VALIDATING' OR r->'open' <> '{}'::jsonb THEN RAISE EXCEPTION 'FAIL after bulk: %', r; END IF;
  RAISE NOTICE 'PASS A3 bulk approval of the reviewed list empties the queue; batch moves to VALIDATING';

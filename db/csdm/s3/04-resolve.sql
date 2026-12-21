@@ -79,7 +79,7 @@ DECLARE actor uuid := csdm.s3_actor(); comp text; st text; rid uuid;
 BEGIN
  SELECT competition_id, status INTO comp, st FROM csdm.import_batch WHERE id = p_batch FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'unknown batch %', p_batch; END IF;
- IF st NOT IN ('NORMALIZED','WAITING_RESOLUTION','VALIDATING') THEN RAISE EXCEPTION 'batch is % and takes no more decisions', st; END IF;
+ IF st NOT IN ('NORMALIZED','WAITING_RESOLUTION','VALIDATING','PREVIEW_READY') THEN RAISE EXCEPTION 'batch is % and takes no more decisions', st; END IF;
  IF coalesce(btrim(p_reason),'') = '' THEN RAISE EXCEPTION 'a decision needs a reason'; END IF;
  IF NOT EXISTS (SELECT 1 FROM csdm.candidate WHERE batch_id = p_batch AND candidate_key = p_candidate) THEN RAISE EXCEPTION 'unknown candidate %', p_candidate; END IF;
  IF NOT (p_choice = '{"action":"exclude"}'::jsonb
@@ -93,6 +93,13 @@ BEGIN
  END IF;
  INSERT INTO csdm.resolution(competition_id, batch_id, candidate_key, choice, actor_id, reason, resolved_at)
  VALUES (comp, p_batch, p_candidate, p_choice, actor, p_reason, clock_timestamp()) RETURNING id INTO rid;
+ -- A decision after the preview changes what the plan was built from: the
+ -- preview no longer stands, and the batch goes back to be planned again.
+ IF st = 'PREVIEW_READY' THEN
+  UPDATE csdm.import_batch SET status = 'VALIDATING' WHERE id = p_batch;
+  INSERT INTO csdm.audit_event(competition_id, batch_id, actor_id, event_type, detail)
+  VALUES (comp, p_batch, actor, 'S3_BATCH_STATUS', jsonb_build_object('from','PREVIEW_READY','to','VALIDATING','because','a decision changed the inputs'));
+ END IF;
  INSERT INTO csdm.audit_event(competition_id, batch_id, actor_id, event_type, detail)
  VALUES (comp, p_batch, actor, 'S3_RESOLUTION_RECORDED', jsonb_build_object('candidate', p_candidate, 'choice', p_choice, 'reason', p_reason, 'resolution_id', rid));
  RETURN rid;
@@ -324,13 +331,16 @@ BEGIN
  UPDATE csdm.import_issue SET resolved_at = now(), resolved_by = actor, reason = 'restated per column by the resolver'
  WHERE batch_id = p_batch AND resolved_at IS NULL AND code = 'DUTY_COLUMN_NOT_CLASSIFIED' AND detail->>'origin' = 'adapter';
 
- final := CASE WHEN EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = p_batch AND resolved_at IS NULL AND severity = 'blocker')
+ -- Blockers the plan found (slot and duty conflicts) are the plan's to
+ -- re-derive on rebuild; resolution is done when its own questions are.
+ final := CASE WHEN EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = p_batch AND resolved_at IS NULL AND severity = 'blocker'
+                            AND detail->>'origin' IS DISTINCT FROM 'plan')
                THEN 'WAITING_RESOLUTION' ELSE 'VALIDATING' END;
  UPDATE csdm.import_batch SET status = final WHERE id = p_batch;
  SELECT jsonb_build_object('status', final, 'batch_id', p_batch,
    'excluded', (SELECT count(*) FROM csdm.candidate k WHERE k.batch_id = p_batch AND csdm.candidate_decision(p_batch, k.candidate_key) = '{"action":"exclude"}'),
    'open', coalesce((SELECT jsonb_object_agg(code, n) FROM (SELECT code, count(*) n FROM csdm.import_issue
-      WHERE batch_id = p_batch AND resolved_at IS NULL GROUP BY code) z), '{}'),
+      WHERE batch_id = p_batch AND resolved_at IS NULL AND detail->>'origin' IS DISTINCT FROM 'plan' GROUP BY code) z), '{}'),
    'references_to_approve', (SELECT count(*) FROM csdm.import_issue WHERE batch_id = p_batch AND resolved_at IS NULL AND detail->>'key' LIKE 'ref:%'),
    'cells_waiting_on_references', (SELECT count(DISTINCT u) FROM csdm.import_issue, jsonb_array_elements_text(detail->'candidates') u
       WHERE batch_id = p_batch AND resolved_at IS NULL AND detail->>'key' LIKE 'ref:%'))
