@@ -1,7 +1,7 @@
 'use strict';
 (function(root){
  const perf=root.performance, clock=()=>perf?.now?.()??Date.now(), LIMIT=500, HISTORY=40, KEY='ttr-perf-v1';
- const allowedPages=new Set(['entry','journal','dashboard','statistics','export','loginLog']);
+ const allowedPages=new Set(['tournament','entry','journal','dashboard','statistics','export','loginLog']);
  const allowedNames=new Set(['auth.session','auth.profile','auth.signin','auth.audit','auth.loginLogPermission','auth.loginLogRead','navigation.ready','workspace.ready','workspace.paint','workspace.fetch','workspace.refresh','workspace.swr','render','journal.filter','dataset','db.request','library.pdf','library.xlsx','realtime.subscribe','startup.appStart','startup.pageModules','startup.module']);
  const tables=new Set(['teams','players','officials','challenge_types','review_decisions','competition_entries','team_matches','ttr_reviews','ttr_analytics_angle_observations','ttr_analytics_observations']);
  let page='unknown', events=[], dropped=0, saved=false, attempt=0;

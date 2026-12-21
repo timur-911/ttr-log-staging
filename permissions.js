@@ -6,7 +6,7 @@
  const read=['review.read','schedule.read','reference.read','analytics.read','data.export'];
  const write=['review.create','review.update.own'];
  const matrix=Object.freeze({observer:Object.freeze([...read]),match_official:Object.freeze([...read,...write]),admin:Object.freeze([...read,...write,'review.update.any','review.delete','schedule.manage','schedule.import','reference.manage'])});
- const pages=Object.freeze({entry:'review.create',journal:'review.read',dashboard:'analytics.read',statistics:'analytics.read',export:'data.export',loginLog:'audit.read'});
+ const pages=Object.freeze({tournament:'schedule.read',entry:'review.create',journal:'review.read',dashboard:'analytics.read',statistics:'analytics.read',export:'data.export',loginLog:'audit.read'});
  const validId=v=>typeof v==='string'&&v.trim().length>0;
  const validRole=v=>roles.includes(v);
  function validContext(c){return !!c&&validId(c.userId)&&validRole(c.role);}

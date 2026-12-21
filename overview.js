@@ -1,5 +1,5 @@
 'use strict';
-// Tournament overview shown at the top of the New TTR page (UI refresh, sketch 2).
+// Tournament page overview + New TTR helpers (UI refresh).
 (function(root){
  const TOURNAMENTS=Object.freeze([{id:'chengdu-2026',name:'ITTF Mixed Team World Cup · Chengdu 2026',start:'2026-11-29',end:'2026-12-06',tables:2}]);
  const $=id=>document.getElementById(id);
@@ -9,10 +9,18 @@
  function wire(){
   if(wired)return;wired=true;
   const btn=$('ovImport');
-  if(btn)btn.addEventListener('click',()=>{const d=$('scheduleEdit');if(!d||d.hidden)return;d.open=true;const f=$('pdfFile');(f||d).scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>f?.focus(),300);});
+  if(btn)btn.addEventListener('click',()=>{location.href='index.html#schedule-import';});
+  const note=$('ovImportNote'),soon=label=>()=>{if(note)note.textContent=label+' import is not available yet.';};
+  $('ovImportGeneral')?.addEventListener('click',soon('General schedule'));
+  $('ovImportDaily')?.addEventListener('click',soon('Daily schedule'));
+ }
+ function openImportFromHash(){
+  if(location.hash!=='#schedule-import')return;const d=$('scheduleEdit');if(!d||d.hidden)return;
+  d.open=true;const f=$('pdfFile');(f||d).scrollIntoView({block:'center'});f?.focus();
+  history.replaceState(null,'',location.pathname+location.search);
  }
  function render(data){
-  const box=$('overview');if(!box)return;wire();
+  if(!$('ovStart'))return;wire();
   const t=TOURNAMENTS[0],sel=$('ovTournament');
   if(sel&&!sel.options.length)for(const x of TOURNAMENTS)sel.append(new Option(x.name,x.id));
   const matches=Array.isArray(data?.matches)?data.matches:[],officials=Array.isArray(data?.officials)?data.officials:[];
@@ -28,9 +36,9 @@
   const days=$('ovDays');days.replaceChildren();
   dates.forEach((d,i)=>{const n=matches.filter(m=>m.match_date===d);const tb=[...new Set(n.map(m=>m.table_number))].sort();const li=el('li');li.append(el('span','ov-day','Day '+(i+1)+' · '+fmt(d)));li.append(el('span','muted',n.length+' team matches · Table'+(tb.length>1?'s ':' ')+tb.join(' & ')));days.append(li);});
   if(!dates.length)days.append(el('li','muted','No competition dates in the schedule yet.'));
-  const imp=$('ovImport');if(imp)imp.hidden=!data?.canImport;
+  const imp=$('ovImports');if(imp)imp.hidden=!data?.canImport;
  }
- root.TTROverview=Object.freeze({render});
+ root.TTROverview=Object.freeze({render,openImportFromHash});
 })(window);
 // Challenge type hints (UI refresh, sketch 3): matched by label so ids may differ between databases.
 (function(){

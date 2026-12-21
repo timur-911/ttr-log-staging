@@ -79,7 +79,7 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 .ov-code{color:#aab9c9;font-variant-numeric:tabular-nums}
 .ov-day{font-weight:600}
 .ov-note{font-size:13px;margin:8px 0 0}
-.ov-import{justify-self:start;font-size:17px;padding:12px 20px}
+.ov-imports{display:grid;gap:12px;justify-items:start;margin-top:6px}.ov-import-row{display:flex;flex-wrap:wrap;gap:12px}.ov-import{font-size:17px;padding:12px 20px}.ov-imports p:empty{display:none}.ov-imports p{margin:0}
 #entry>.overview{margin:0 0 22px;padding:0 0 22px;background:none;border:0;border-radius:0;border-bottom:1px solid var(--line)}
 @media(max-width:740px){.ov-cols{grid-template-columns:1fr}.ov-top{gap:12px}.ov-facts{gap:10px 24px}.site-bar{gap:6px 18px}.regs-link{font-size:16px}}
 /* TTR Challenge Report form (UI refresh, sketch 3) */
