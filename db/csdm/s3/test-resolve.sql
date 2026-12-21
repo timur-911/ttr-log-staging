@@ -94,7 +94,7 @@ BEGIN
  OR jsonb_array_length(iss.detail->'locators') < 1 OR jsonb_array_length(iss.detail->'references') < 1 THEN RAISE EXCEPTION 'FAIL column issue: %', to_jsonb(iss); END IF;
  IF EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL AND code = 'DUTY_COLUMN_NOT_CLASSIFIED' AND detail->>'origin' = 'adapter')
  THEN RAISE EXCEPTION 'FAIL adapter notice left open beside the per-column issue'; END IF;
- IF NOT 'role:none:racket_control' = ANY(pg_temp.open_keys(b)) THEN RAISE EXCEPTION 'FAIL racket control has no role and should say so: %', pg_temp.open_keys(b); END IF;
+ IF EXISTS (SELECT 1 FROM unnest(pg_temp.open_keys(b)) k WHERE k LIKE 'role:%') THEN RAISE EXCEPTION 'FAIL a role is missing: %', pg_temp.open_keys(b); END IF;
  BEGIN
   PERFORM csdm.record_resolution(b, (SELECT candidate_key FROM csdm.candidate WHERE batch_id=b AND assertion->'identity'->>'resource_label'='CA' LIMIT 1),
     '{"action":"classify","duty_kind":"reserve_shift"}', 'x');
@@ -104,7 +104,7 @@ BEGIN
  IF NOT (r->>'remembered')::boolean THEN RAISE EXCEPTION 'FAIL classification not remembered'; END IF;
  PERFORM csdm.resolve_batch(b);
  IF EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL AND code = 'DUTY_COLUMN_NOT_CLASSIFIED') THEN RAISE EXCEPTION 'FAIL column still open'; END IF;
- RAISE NOTICE 'PASS C1 an unclassified heading is one blocker with heading, issuer, places and officials; classifying it closes it and records the meaning';
+ RAISE NOTICE 'PASS C1 an unclassified heading is one blocker with heading, issuer, places and officials; classifying it closes it and records the meaning; racket control carries RACKET_CONTROL';
 END $$;
 
 -- The remembered classification answers the next batch from the same issuer,
@@ -194,6 +194,16 @@ BEGIN
  PERFORM csdm.resolve_batch(b);
  IF (SELECT count(*) FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL AND code='V06_INVALID_TIME') <> 2 THEN RAISE EXCEPTION 'FAIL dates'; END IF;
  RAISE NOTICE 'PASS T1 a candidate without its own date under a multi-date scope is a V06 blocker, not a guess';
+END $$;
+
+-- Owner decisions of 21 December: the roles a duty-block crew needs exist.
+DO $$ BEGIN
+ IF (SELECT scope FROM csdm.role_definition WHERE role_code='RACKET_CONTROL') IS DISTINCT FROM 'duty'
+ OR EXISTS (SELECT 1 FROM csdm.role_definition WHERE role_code IN ('U','AU') AND scope <> 'both')
+ OR csdm.role_of(NULL,'racket_control') <> 'RACKET_CONTROL' OR csdm.role_of('RES','reserve_shift') <> 'RESERVE'
+ THEN RAISE EXCEPTION 'FAIL role reference data'; END IF;
+ IF csdm.role_of(NULL, 'something_else') IS NOT NULL THEN RAISE EXCEPTION 'FAIL an unknown duty got a role'; END IF;
+ RAISE NOTICE 'PASS O RACKET_CONTROL is a duty role; U and AU may stand on a contest or a duty block; an unknown duty still gets no role';
 END $$;
 
 -- Resolution writes no canonical row, no plan and no revision.

@@ -248,7 +248,10 @@ BEGIN
   -- evidence for the alias, never a resolution by itself.
   FOR o IN SELECT * FROM jsonb_array_elements(coalesce(c.assertion->'fields'->'officials'->'value','[]')) LOOP
    role := csdm.role_of(o->>'role_code', kind);
-   IF role IS NULL OR NOT EXISTS (SELECT 1 FROM csdm.role_definition WHERE role_code = role) THEN
+   -- In a column nobody has classified, the missing role is the column's
+   -- question, already asked above; it is not asked a second time per person.
+   IF c.assertion->'identity'->>'resource_kind' = 'duty' AND kind IS NULL AND o->>'role_code' IS NULL THEN NULL;
+   ELSIF role IS NULL OR NOT EXISTS (SELECT 1 FROM csdm.role_definition WHERE role_code = role) THEN
     INSERT INTO s3_queue VALUES ('role:'||coalesce(role, 'none:'||coalesce(kind, c.assertion->'identity'->>'resource_kind')), 'V05_REF_MISSING', 'blocker', ARRAY[c.candidate_key],
      jsonb_build_object('message', CASE WHEN role IS NULL THEN 'no role is stated or follows from the duty' ELSE 'role '||role||' is not defined' END,
        'duty_kind', kind, 'adapter_role', o->>'role_code'))

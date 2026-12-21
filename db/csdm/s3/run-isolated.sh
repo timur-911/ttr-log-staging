@@ -22,7 +22,8 @@ p < db/csdm/s3/01-duty-block-time.sql
 p < db/csdm/s3/02-batch-document-local-id.sql
 p < db/csdm/s3/03-receive.sql
 p < db/csdm/s3/04-resolve.sql
-echo 'PASS M S3 §6.1, batch_document.local_id, receive and resolve applied'
+p < db/csdm/s3/05-roles.sql
+echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve and roles applied'
 
 # Synthetic envelopes from the fixture page models, through the real readers.
 node tools/csdm/s3-fixture-envelopes.mjs "$work/s3env" synthetic-cup > /dev/null
