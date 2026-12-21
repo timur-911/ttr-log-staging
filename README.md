@@ -4,4 +4,4 @@ Synthetic browser-local preview, no Production Supabase or external Report acces
 
 For role transition tests, use developer console: TTRStaging.setRole('demo-match-official','observer'), then Refresh in the app; restore with setRole('demo-match-official','match_official'). TTRStaging.removeProfile(id) simulates missing profile; TTRStaging.reset() resets v2 fixtures. Owner role can also be changed with setRole('demo-admin',role); entitlement stays independent of role, but requires valid membership. Do not enter real credentials. Same-tab mock events and cross-tab session storage events simulate signout/account switch; realtime simulation is same-tab only.
 
-Releases after RC12: [docs/releases](docs/releases/) — 2026-12-21 UI refresh (Production d8ab621, Staging tag ui-refresh-20261221).
+Releases after RC12: [docs/releases](docs/releases/) — 2026-12-21 UI refresh (Production d8ab621, Staging branch release/ui-refresh-20261221).
