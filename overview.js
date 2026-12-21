@@ -78,13 +78,6 @@
  }
  root.TTROverview=Object.freeze({render,openImportFromHash});
 })(window);
-// Challenge type hints (UI refresh, sketch 3): matched by label so ids may differ between databases.
-(function(){
- const HINTS={'service toss angle':'Max. 30 degrees','service toss height':'Min. 16 centimeters','service centre line':'Doubles','service center line':'Doubles','below the playing surface':'Entire ball invisible','inside the end line':'Entire ball is inside'};
- function apply(box){for(const b of box.querySelectorAll('button')){if(b.querySelector('.type-hint'))continue;const h=HINTS[b.textContent.trim().toLowerCase()];if(h){const s=document.createElement('small');s.className='type-hint';s.textContent=h;b.append(s);}}}
- function start(){const box=document.getElementById('types');if(!box)return;apply(box);new MutationObserver(()=>apply(box)).observe(box,{childList:true});}
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
-})();
 // Games score (sets won A : B) is display-only for now: it is not saved. The hidden #game keeps an existing record's game number on edit.
 (function(){
  function start(){
