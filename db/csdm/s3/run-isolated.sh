@@ -21,7 +21,8 @@ manifest > "$work/legacy-before"
 p < db/csdm/s3/01-duty-block-time.sql
 p < db/csdm/s3/02-batch-document-local-id.sql
 p < db/csdm/s3/03-receive.sql
-echo 'PASS M S3 §6.1, batch_document.local_id and receive applied'
+p < db/csdm/s3/04-resolve.sql
+echo 'PASS M S3 §6.1, batch_document.local_id, receive and resolve applied'
 
 # Synthetic envelopes from the fixture page models, through the real readers.
 node tools/csdm/s3-fixture-envelopes.mjs "$work/s3env" synthetic-cup > /dev/null
@@ -30,11 +31,13 @@ docker exec "$container" rm -rf /tmp/s3env
 docker cp "$work/s3env" "$container:/tmp/s3env"
 admin="$(p -At -c "select user_id from public.profiles where role='admin' order by user_id limit 1")"
 official="$(p -At -c "select user_id from public.profiles where role<>'admin' order by user_id limit 1")"
-p -v admin="$admin" -v official="$official" < db/csdm/s3/test-receive.sql 2>&1 | sed -n "s/^NOTICE:  //p;/TESTS PASS/p;/ERROR/p;/FAIL/p"
+cat db/csdm/s3/test-receive.sql db/csdm/s3/test-resolve.sql | p -v admin="$admin" -v official="$official" 2>&1 | sed -n "s/^NOTICE:  //p;/TESTS PASS/p;/ERROR/p;/FAIL/p"
 
 # Nothing in public was written, and S2's own verification still holds.
 manifest > "$work/legacy-after"
 cmp "$work/legacy-before" "$work/legacy-after"
 echo 'PASS P public content and views exact after S3 (RC12 manifest unchanged)'
-p < db/csdm/s2/verify.sql 2>&1 | sed -n 's/^NOTICE:  //p'
-echo 'S3 RECEIVE ISOLATED PASS'
+# S2 verify counts exactly 35 tables; S3 adds duty_label_map (§6.2), so the
+# same checks run with 36 expected. Nothing else in verify.sql is changed.
+sed "s/schemaname='csdm')<>35/schemaname='csdm')<>36/" db/csdm/s2/verify.sql | p 2>&1 | sed -n 's/^NOTICE:  //p'
+echo 'S3 RECEIVE AND RESOLVE ISOLATED PASS'
