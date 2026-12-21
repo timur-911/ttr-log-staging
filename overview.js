@@ -103,3 +103,21 @@
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
 })();
+// Challenge type order switch: Normal order (ids 1-10) / Frequent first.
+(function(){
+ const FREQ=[4,5,1,10,2,3,6,7,8,9],KEY='ttr-type-order-v1';
+ function start(){
+  const box=document.getElementById('types'),btns=[...document.querySelectorAll('[data-type-order]')];
+  if(!box||!btns.length)return;
+  let mode='frequent';try{if(localStorage.getItem(KEY)==='normal')mode='normal';}catch{}
+  const rank=id=>{const n=Number(id);if(mode==='normal')return n;const i=FREQ.indexOf(n);return i<0?99:i;};
+  function apply(){
+   for(const b of btns){const on=b.dataset.typeOrder===mode;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));}
+   const items=[...box.children],sorted=[...items].sort((x,y)=>rank(x.dataset.id)-rank(y.dataset.id));
+   if(sorted.some((e,i)=>e!==items[i]))box.append(...sorted);
+  }
+  for(const b of btns)b.addEventListener('click',()=>{mode=b.dataset.typeOrder;try{localStorage.setItem(KEY,mode);}catch{}apply();});
+  new MutationObserver(apply).observe(box,{childList:true});apply();
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+})();
