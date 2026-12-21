@@ -1,7 +1,27 @@
 'use strict';
 // Tournament page overview + New TTR helpers (UI refresh).
 (function(root){
- const TOURNAMENTS=Object.freeze([{id:'chengdu-2026',name:'ITTF Mixed Team World Cup · Chengdu 2026',start:'2026-11-29',end:'2026-12-06',tables:2}]);
+ // 2026 WTT Champions, WTT Smash and ITTF World events (ittf.com/2026-events-calendar). Only Chengdu has data; the rest are a demo list.
+ const T=(id,name,start,end,live=false)=>Object.freeze({id,name,start,end,live});
+ const TOURNAMENTS=Object.freeze([
+  T('wtt-champions-doha-2026','WTT Champions Doha 2026','2026-01-07','2026-01-11'),
+  T('singapore-smash-2026','Singapore Smash 2026','2026-02-19','2026-03-01'),
+  T('wtt-champions-chongqing-2026','WTT Champions Chongqing 2026','2026-03-10','2026-03-15'),
+  T('ittf-world-cup-2026',"ITTF Men's & Women's World Cup 2026",'2026-03-30',null),
+  T('ittf-world-masters-2026','ITTF World Masters Championships 2026 · Gangneung','2026-06-05','2026-06-12'),
+  T('united-states-smash-2026','United States Smash 2026','2026-06-25','2026-07-05'),
+  T('wtt-champions-yokohama-2026','WTT Champions Yokohama 2026','2026-08-05','2026-08-09'),
+  T('europe-smash-sweden-2026','Europe Smash – Sweden 2026','2026-08-13','2026-08-23'),
+  T('wtt-champions-macao-2026','WTT Champions Macao 2026','2026-09-08','2026-09-13'),
+  T('china-smash-2026','China Smash 2026','2026-10-01','2026-10-11'),
+  T('wtt-champions-montpellier-2026','WTT Champions Montpellier 2026','2026-10-27','2026-11-01'),
+  T('wtt-champions-germany-2026','WTT Champions Germany 2026','2026-11-03','2026-11-08'),
+  T('ittf-world-youth-2026','ITTF World Youth Championships 2026 · Manama','2026-11-21','2026-11-28'),
+  T('ittf-world-para-2026','ITTF World Para Championships 2026 · Pattaya','2026-11-23','2026-11-29'),
+  T('chengdu-2026','ITTF Mixed Team World Cup 2026 · Chengdu','2026-11-29','2026-12-06',true)
+ ]);
+ const LIVE='chengdu-2026';
+ let lastData=null;
  const $=id=>document.getElementById(id);
  const fmt=d=>{if(!d)return '—';const x=new Date(d+'T00:00:00Z');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});};
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -21,14 +41,19 @@
  }
  function render(data){
   if(!$('ovStart'))return;wire();
-  const t=TOURNAMENTS[0],sel=$('ovTournament');
-  if(sel&&!sel.options.length)for(const x of TOURNAMENTS)sel.append(new Option(x.name,x.id));
+  lastData=data;const sel=$('ovTournament');
+  if(sel&&!sel.options.length){for(const x of TOURNAMENTS)sel.append(new Option(x.name+(x.live?'':' (demo)'),x.id));sel.value=LIVE;sel.addEventListener('change',()=>render(lastData));}
+  const t=TOURNAMENTS.find(x=>x.id===sel?.value)||TOURNAMENTS.find(x=>x.live);
+  const note=$('ovDemoNote');if(note)note.hidden=t.live;
+  if(!t.live){$('ovStart').textContent=fmt(t.start);$('ovEnd').textContent=fmt(t.end);$('ovTables').textContent='—';$('ovOfficialsCount').textContent='';
+   for(const id of ['ovOfficials','ovDays']){const l=$(id);l.replaceChildren(el('li','muted','No data for this tournament yet.'));}
+   const imp=$('ovImports');if(imp)imp.hidden=true;return;}
   const matches=Array.isArray(data?.matches)?data.matches:[],officials=Array.isArray(data?.officials)?data.officials:[];
   const dates=[...new Set(matches.map(m=>m.match_date).filter(Boolean))].sort();
   const tables=new Set(matches.map(m=>m.table_number).filter(x=>x!=null));
-  $('ovStart').textContent=fmt(dates[0]||t.start);
-  $('ovEnd').textContent=fmt(dates[dates.length-1]||t.end);
-  $('ovTables').textContent=String(tables.size||t.tables);
+  $('ovStart').textContent=fmt(t.start);
+  $('ovEnd').textContent=fmt(t.end);
+  $('ovTables').textContent=String(tables.size||2);
   const list=$('ovOfficials');list.replaceChildren();
   $('ovOfficialsCount').textContent=officials.length?'('+officials.length+')':'';
   for(const o of officials){const li=el('li');li.append(el('span','',o.name||'—'));if(o.association_code)li.append(el('span','ov-code',o.association_code));list.append(li);}

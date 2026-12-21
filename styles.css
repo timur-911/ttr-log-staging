@@ -104,3 +104,4 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 #scheduleEdit>summary{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:740px){.form-grid,.report-form .review-decision-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form .types{grid-template-columns:repeat(2,minmax(0,1fr))}.report-form h2{font-size:20px}}
 .score-row{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:start;margin-top:14px}.games-field{min-width:160px}.games-field select{height:46px;font-size:16px}
+.ov-select select{width:420px}@media(max-width:740px){.ov-select,.ov-select select{width:100%}}
