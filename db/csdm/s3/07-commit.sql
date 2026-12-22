@@ -138,10 +138,11 @@ BEGIN
  END IF;
  UPDATE csdm.import_batch SET status = 'COMMITTING' WHERE id = p.batch_id;
 
- n_changes := (p.plan_payload->'counts'->>'resources_created')::int + (p.plan_payload->'counts'->>'duty_blocks_created')::int
+ n_changes := CASE WHEN p.plan_payload->>'kind' = 'reversal' THEN jsonb_array_length(p.plan_payload->'operations') ELSE
+     (p.plan_payload->'counts'->>'resources_created')::int + (p.plan_payload->'counts'->>'duty_blocks_created')::int
    + (p.plan_payload->'counts'->>'duty_blocks_updated')::int + (p.plan_payload->'counts'->>'duty_blocks_cancelled')::int
    + (p.plan_payload->'counts'->>'assignments_created')::int + (p.plan_payload->'counts'->>'assignments_replaced')::int
-   + (p.plan_payload->'counts'->>'assignments_cancelled')::int;
+   + (p.plan_payload->'counts'->>'assignments_cancelled')::int END;
 
  -- An empty diff is NO_CHANGE: a receipt, no revision.
  IF n_changes = 0 THEN
@@ -156,8 +157,15 @@ BEGIN
 
  rev := cs.revision_no + 1;
  INSERT INTO csdm.revision(competition_id, revision_no, parent_revision_no, plan_id, batch_id, actor_id, reason)
- VALUES (p.competition_id, rev, cs.revision_no, p_plan, p.batch_id, actor, 'import of '||
-   (SELECT string_agg(sd.original_name, ', ' ORDER BY sd.original_name) FROM csdm.batch_document bd JOIN csdm.source_document sd ON sd.id = bd.document_id WHERE bd.batch_id = p.batch_id));
+ VALUES (p.competition_id, rev, cs.revision_no, p_plan, p.batch_id, actor, CASE WHEN p.plan_payload->>'kind' = 'reversal'
+   THEN format('reversal of revision %s: %s', p.plan_payload->>'reverses_revision', p.plan_payload->>'reason')
+   ELSE 'import of '||(SELECT string_agg(sd.original_name, ', ' ORDER BY sd.original_name) FROM csdm.batch_document bd
+     JOIN csdm.source_document sd ON sd.id = bd.document_id WHERE bd.batch_id = p.batch_id) END);
+
+ -- A reversal writes its own operations (08-reverse.sql) and nothing else.
+ IF p.plan_payload->>'kind' = 'reversal' THEN
+  PERFORM csdm.s3_apply_reversal(p_plan, rev, actor);
+ ELSE
 
  -- The venue: the competition's placeholder, created if it has none.
  venue := (p.plan_payload->'venue'->>'id')::uuid;
@@ -248,6 +256,8 @@ BEGIN
      'crew of a duty block cancelled by a SNAPSHOT document');
   END LOOP;
  END LOOP;
+
+ END IF;
 
  UPDATE csdm.competition_state SET revision_no = rev WHERE competition_id = p.competition_id;
  resp := jsonb_build_object('status','COMMITTED','plan_id',p_plan,'revision_no',rev,'batch_id',p.batch_id,'counts',p.plan_payload->'counts');

@@ -25,7 +25,8 @@ p < db/csdm/s3/04-resolve.sql
 p < db/csdm/s3/05-roles.sql
 p < db/csdm/s3/06-plan.sql
 p < db/csdm/s3/07-commit.sql
-echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve, roles, plan and commit applied'
+p < db/csdm/s3/08-reverse.sql
+echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve, roles, plan, commit and reversal applied'
 
 # Synthetic envelopes from the fixture page models, through the real readers.
 node tools/csdm/s3-fixture-envelopes.mjs "$work/s3env" synthetic-cup > /dev/null
@@ -34,7 +35,9 @@ docker exec "$container" rm -rf /tmp/s3env
 docker cp "$work/s3env" "$container:/tmp/s3env"
 admin="$(p -At -c "select user_id from public.profiles where role='admin' order by user_id limit 1")"
 official="$(p -At -c "select user_id from public.profiles where role<>'admin' order by user_id limit 1")"
-cat db/csdm/s3/test-receive.sql db/csdm/s3/test-resolve.sql db/csdm/s3/test-plan.sql db/csdm/s3/test-commit.sql | p -v admin="$admin" -v official="$official" 2>&1 | sed -n "s/^NOTICE:  //p;/TESTS PASS/p;/ERROR/p;/FAIL/p"
+cat db/csdm/s3/test-receive.sql db/csdm/s3/test-resolve.sql db/csdm/s3/test-plan.sql db/csdm/s3/test-commit.sql db/csdm/s3/test-reverse.sql | p -v admin="$admin" -v official="$official" 2>&1 | sed -n "s/^NOTICE:  //p;/TESTS PASS/p;/ERROR/p;/FAIL/p" | tee "$work/sql-tests"
+grep -q 'S3 REVERSE TESTS PASS' "$work/sql-tests"
+bash db/csdm/s3/test-concurrency.sh "$container" "$admin"
 
 # Nothing in public was written, and S2's own verification still holds.
 manifest > "$work/legacy-after"
@@ -53,4 +56,4 @@ sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>36/" \
     db/csdm/s2/verify.sql > "$work/verify-s3.sql"
 test "$(diff db/csdm/s2/verify.sql "$work/verify-s3.sql" | grep -c '^>')" = 4
 p < "$work/verify-s3.sql" 2>&1 | sed -n 's/^NOTICE:  //p'
-echo 'S3 RECEIVE, RESOLVE, PLAN AND COMMIT ISOLATED PASS'
+echo 'S3 RECEIVE, RESOLVE, PLAN, COMMIT AND REVERSAL ISOLATED PASS'

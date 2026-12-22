@@ -52,6 +52,8 @@ DECLARE
 BEGIN
  SELECT * INTO bt FROM csdm.import_batch WHERE id = p_batch FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'unknown batch %', p_batch; END IF;
+ -- A reversal has no candidates; its plan is built from the revision it undoes (08-reverse.sql).
+ IF bt.origin = 'reversal' THEN RETURN csdm.build_reversal_plan(p_batch, p_base_revision); END IF;
  IF bt.status NOT IN ('VALIDATING','PREVIEW_READY','WAITING_RESOLUTION','NORMALIZED','STALE') THEN RAISE EXCEPTION 'batch is % and cannot be planned', bt.status; END IF;
  SELECT * INTO cs FROM csdm.competition_state WHERE competition_id = bt.competition_id;
  -- A plan is a diff against one state; it is built against the current one.
