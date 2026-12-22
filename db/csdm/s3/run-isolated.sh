@@ -28,6 +28,7 @@ p < db/csdm/s3/07-commit.sql
 p < db/csdm/s3/08-reverse.sql
 p < db/csdm/s3/09-api.sql
 p < db/csdm/s3/10-retention.sql
+p < db/csdm/s3/11-workbench.sql
 echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve, roles, plan, commit, reversal, the API surface and retention applied'
 
 # Synthetic envelopes from the fixture page models, through the real readers.
@@ -51,8 +52,13 @@ admin_sql -c "ALTER ROLE authenticator SET csdm.s3_isolated = 'on'"
 trap 'admin_sql -c "ALTER ROLE authenticator RESET csdm.s3_isolated" >/dev/null 2>&1; docker restart "$rest" >/dev/null 2>&1; rm -rf "$work"' EXIT
 docker restart "$rest" > /dev/null
 for i in $(seq 1 30); do curl -fs -o /dev/null "$(jq -r .API_URL "$api_env")/rest/v1/" -H "apikey: $(jq -r .ANON_KEY "$api_env")" && break; sleep 1; done
+# Start from an empty bucket: objects of earlier runs have no upload rows here.
+curl -fs -o /dev/null -X POST "$(jq -r .API_URL "$api_env")/storage/v1/bucket/csdm-sources/empty" \
+ -H "apikey: $(jq -r .SERVICE_ROLE_KEY "$api_env")" -H "authorization: Bearer $(jq -r .SERVICE_ROLE_KEY "$api_env")"
 API_URL="$(jq -r .API_URL "$api_env")" ANON_KEY="$(jq -r .ANON_KEY "$api_env")" SERVICE_ROLE_KEY="$(jq -r .SERVICE_ROLE_KEY "$api_env")" CONTAINER="$container" \
  DENO_NO_UPDATE_CHECK=1 "$deno_bin" run --quiet --allow-net --allow-env --allow-read --allow-run=docker db/csdm/s3/test-api.ts "$work/s3env"
+# The workbench page in a real browser against the same stack.
+node db/csdm/s3/test-workbench.mjs "$api_env" "$container" "$deno_bin" ${S3_SCREENSHOTS:+"$S3_SCREENSHOTS"}
 
 # Nothing in public was written, and S2's own verification still holds.
 manifest > "$work/legacy-after"

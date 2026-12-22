@@ -11,7 +11,9 @@
 // Every call needs an admin's own token. The sha256 that the engine compares
 // with the envelope (V14) is computed here, from the bytes that are stored.
 
-export type Env = { url: string; anonKey: string; serviceKey: string; maxBytes?: number; signSeconds?: number };
+export type Env = { url: string; anonKey: string; serviceKey: string; maxBytes?: number; signSeconds?: number;
+  /** origins of the site allowed to call from a browser; none set: any (the call carries a bearer token, not cookies) */
+  allowedOrigins?: string[] };
 
 const BUCKET = "csdm-sources";
 export const json = (status: number, body: unknown) =>
@@ -98,7 +100,21 @@ export function makeHandler(env: Env) {
     return json(200, { url: `${env.url}/storage/v1${sb.signedURL}`, expires_in: signSeconds });
   }
 
+  // The workbench calls from the site's own origin.
+  const cors = (req: Request): Record<string, string> => {
+    const origin = req.headers.get("origin");
+    const ok = origin && (!env.allowedOrigins?.length || env.allowedOrigins.includes(origin));
+    return ok ? { "access-control-allow-origin": origin!, "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+      "access-control-allow-methods": "POST, GET, OPTIONS", "access-control-max-age": "600", vary: "Origin" } : {};
+  };
+  const withCors = (req: Request, res: Response) => { for (const [k, v] of Object.entries(cors(req))) res.headers.set(k, v); return res; };
+
   return async (req: Request): Promise<Response> => {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
+    return withCors(req, await route(req));
+  };
+
+  async function route(req: Request): Promise<Response> {
     try {
       const url = new URL(req.url);
       const who = await caller(req);
@@ -109,5 +125,5 @@ export function makeHandler(env: Env) {
     } catch (_e) {
       return json(500, { status: "ERROR", code: "INTERNAL", message: "the request could not be completed" });
     }
-  };
+  }
 }

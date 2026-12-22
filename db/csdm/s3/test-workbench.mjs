@@ -1,0 +1,137 @@
+// The workbench in a real browser (Chromium, Playwright) against the isolated
+// stack: sign in, read a real PDF, store it, settle the numbers, settle a
+// conflict, preview, approve and save, then undo it from the history.
+//   node test-workbench.mjs <local-status.json> <container> <deno> [screenshot dir]
+import { spawn, execFileSync } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pdfFromPages } from '../../../tools/csdm/fixture-pdf.mjs';
+import { createRequire } from 'node:module';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const [statusFile, container, deno, shots] = process.argv.slice(2);
+const cfg = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
+const require = createRequire(import.meta.url);
+const F = require('../../../tests/csdm-fixtures.js');
+const { chromium } = require('playwright');  // the preinstalled one (NODE_PATH)
+let passes = 0;
+const pass = s => { passes++; console.log('PASS ' + s); };
+const check = (ok, what) => { if (!ok) throw new Error('FAIL ' + what); };
+const sql = q => execFileSync('docker', ['exec', container, 'psql', '-X', '-q', '-At', '-U', 'postgres', '-d', 'postgres', '-c', q]).toString().trim();
+
+// A real PDF the readers must read: two crews at 10:00, numbers only.
+const pdfPath = path.join(fs.mkdtempSync('/tmp/wb-'), 'duties-2-january.pdf');
+fs.writeFileSync(pdfPath, pdfFromPages(F.tieAboveTimeAboveOfficials));
+
+// The site, from the repository, with the workbench pointed at the stack.
+const fnPort = 54399, sitePort = 54398, origin = `http://127.0.0.1:${sitePort}`;
+const site = http.createServer((req, res) => {
+  const u = new URL(req.url, origin);
+  if (u.pathname === '/csdm/workbench-config.js') {
+    res.writeHead(200, { 'content-type': 'application/javascript' });
+    return res.end(`window.TTR_WORKBENCH_CONFIG=Object.freeze(${JSON.stringify({ url: cfg.API_URL, anonKey: cfg.ANON_KEY, functionsUrl: `http://127.0.0.1:${fnPort}` })});`);
+  }
+  const f = path.join(root, path.normalize(u.pathname).replace(/^\/+/, ''));
+  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  const type = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.json': 'application/json' }[path.extname(f)] || 'application/octet-stream';
+  res.writeHead(200, { 'content-type': type }); fs.createReadStream(f).pipe(res);
+}).listen(sitePort, '127.0.0.1');
+const fn = spawn(deno, ['run', '--quiet', '--allow-net', '--allow-env', path.join(root, 'db/csdm/s3/serve-upload.ts')], {
+  env: { ...process.env, DENO_NO_UPDATE_CHECK: '1', PORT: String(fnPort), API_URL: cfg.API_URL, ANON_KEY: cfg.ANON_KEY, SERVICE_ROLE_KEY: cfg.SERVICE_ROLE_KEY, SITE_ORIGIN: origin }
+});
+await new Promise((ok, bad) => { fn.stdout.on('data', d => String(d).includes('listening') && ok()); fn.on('exit', c => bad(new Error('upload function exited ' + c))); });
+
+const password = crypto.randomUUID() + 'Aa1!';
+const adminId = sql("select id from auth.users where email = 'admin@example.test'");
+const set = await fetch(`${cfg.API_URL}/auth/v1/admin/users/${adminId}`, { method: 'PUT', headers: { apikey: cfg.SERVICE_ROLE_KEY, authorization: `Bearer ${cfg.SERVICE_ROLE_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+check(set.ok, 'test password');
+
+const browser = await chromium.launch();
+const errors = [];
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
+  const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, `workbench-${name}.png`), fullPage: true }); };
+  const status = () => page.locator('#status').innerText();
+
+  await page.goto(`${origin}/workbench.html`);
+  await page.fill('#email', 'admin@example.test'); await page.fill('#password', password);
+  await page.click('#loginForm button');
+  await page.waitForSelector('#app:not([hidden])');
+  await page.selectOption('#competition', 'synthetic-other');
+  await page.fill('#dutyDate', '2026-01-02');
+  await page.fill('#issuer', 'synthetic-referee');
+  await page.setInputFiles('#scheduleFile', pdfPath);
+  await page.click('#read');
+  await page.waitForSelector('#aliases select');
+  check(await page.locator('#aliases tbody tr').count() === 6, 'six numbers to settle');
+  check(sql(`select count(*) from csdm.upload where competition_id = 'synthetic-other' and original_name = 'duties-2-january.pdf'`) === '1', 'file stored with its record');
+  pass('W1 sign in, read a real PDF in the browser, store it through the upload function, receive it: six printed numbers to settle');
+  await shot('1-numbers');
+
+  const who = { 28: 1, 4: 2, 10: 3, 24: 1, 3: 2, 1: 3 };
+  for (const [ref, id] of Object.entries(who)) await page.selectOption(`#aliases select[data-raw-key="${ref}"]`, String(id));
+  await page.click('#approveAliases');
+  await page.waitForFunction(() => !document.querySelector('#aliases select'));
+  check(sql(`select count(*) from csdm.reference_alias where competition_id = 'synthetic-other'`) === '6', 'aliases approved');
+  pass('W2 six numbers settled in one approval; remembered for the competition');
+
+  await page.click('#buildPlan');
+  await page.waitForSelector('#blockers button[data-cell]');
+  check((await status()).includes('conflicts'), 'conflict reported');
+  await shot('2-conflict');
+  // The three officials are on both tables at 10:00: leave Table 2 out.
+  await page.fill('#blockers input', 'Table 2 crew is published on a separate sheet');
+  const t2 = page.locator('#blockers .row', { hasText: 'Table 2' }).first().locator('button[data-cell]');
+  await t2.click();
+  await page.waitForFunction(() => [...document.querySelectorAll('#blockers .wb-tag')].some(t => t.textContent === 'left out'));
+  pass('W3 the preview finds the officials in two places at 10:00; one cell is left out with a reason, from the page');
+
+  await page.click('#buildPlan');
+  await page.waitForSelector('#preview:not([hidden]) #changes table');
+  check((await page.locator('#counts').innerText()).includes('officials assigned'), 'counts');
+  check(await page.locator('#changes tbody tr').count() >= 4, 'changes listed');
+  await shot('3-preview');
+  await page.click('#approve');
+  await page.waitForSelector('.wb-receipt');
+  const receipt = await page.locator('.wb-receipt').innerText();
+  const rev = Number(/revision (\d+)/.exec(receipt)?.[1]);
+  check(rev === 2 && sql(`select revision_no from csdm.competition_state where competition_id = 'synthetic-other'`) === '2', 'saved as revision 2');
+  check(sql(`select count(*) from csdm.assignment a join csdm.duty_block d on d.id = a.target_duty_id where d.competition_id = 'synthetic-other' and a.status = 'planned'`) === '3', 'crew written');
+  await page.waitForSelector('#history button[data-reverse="2"]');
+  pass('W4 preview of one duty and three officials, approved and saved as revision 2; history lists it');
+  await shot('4-saved');
+
+  await page.click('#history button[data-reverse="2"]');
+  await page.fill('#history input', 'Sheet for 2 January was withdrawn');
+  await page.click('#history td button');
+  await page.waitForSelector('#preview:not([hidden]) .wb-warn input');
+  check((await page.locator('#previewTitle').innerText()) === 'Undo revision 2', 'reversal preview');
+  check(await page.locator('#approve').isDisabled(), 'approve enabled before the warning is ticked');
+  await page.check('.wb-warn input');
+  await shot('5-undo');
+  await page.click('#approve');
+  await page.waitForFunction(() => /revision 3/.test(document.querySelector('.wb-receipt')?.textContent || ''));
+  check(sql(`select count(*) from csdm.assignment a join csdm.duty_block d on d.id = a.target_duty_id where d.competition_id = 'synthetic-other' and a.status = 'planned'`) === '0', 'undo wrote');
+  pass('W5 undo from the history: the warning must be ticked; saved as revision 3, the crew cancelled');
+
+  // A non-admin gets nothing but the notice.
+  const other = await browser.newPage();
+  const mo = sql("select id from auth.users where email = 'match-official@example.test'");
+  const pw2 = crypto.randomUUID() + 'Aa1!';
+  await fetch(`${cfg.API_URL}/auth/v1/admin/users/${mo}`, { method: 'PUT', headers: { apikey: cfg.SERVICE_ROLE_KEY, authorization: `Bearer ${cfg.SERVICE_ROLE_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ password: pw2 }) });
+  await other.goto(`${origin}/workbench.html`);
+  await other.fill('#email', 'match-official@example.test'); await other.fill('#password', pw2);
+  await other.click('#loginForm button');
+  await other.waitForFunction(() => /administrators/.test(document.getElementById('status').textContent));
+  check(await other.locator('#app').isHidden(), 'non-admin sees the workbench');
+  pass('W6 a match official who signs in sees only "The workbench is for administrators"');
+  const benign = errors.filter(e => !/Failed to load resource/.test(e));
+  check(!benign.length, 'browser errors: ' + benign.join(' | '));
+} finally {
+  await browser.close(); site.close(); fn.kill();
+}
+console.log(`S3 WORKBENCH TESTS PASS (${passes})`);
