@@ -26,7 +26,8 @@ p < db/csdm/s3/05-roles.sql
 p < db/csdm/s3/06-plan.sql
 p < db/csdm/s3/07-commit.sql
 p < db/csdm/s3/08-reverse.sql
-echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve, roles, plan, commit and reversal applied'
+p < db/csdm/s3/09-api.sql
+echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve, roles, plan, commit, reversal and the API surface applied'
 
 # Synthetic envelopes from the fixture page models, through the real readers.
 node tools/csdm/s3-fixture-envelopes.mjs "$work/s3env" synthetic-cup > /dev/null
@@ -39,6 +40,19 @@ cat db/csdm/s3/test-receive.sql db/csdm/s3/test-resolve.sql db/csdm/s3/test-plan
 grep -q 'S3 REVERSE TESTS PASS' "$work/sql-tests"
 bash db/csdm/s3/test-concurrency.sh "$container" "$admin"
 
+# The entry point through the stack's real HTTP API. The engine's isolation
+# marker is given to the API's own connections for this run only.
+api_env="${S3_API_ENV:-/home/user/sbwork/local-status.json}"
+deno_bin="${DENO:-deno}"
+admin_sql() { docker exec -i -e PGPASSWORD=postgres "$container" psql -X -q -U supabase_admin -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 "$@"; }
+rest="${container/supabase_db_/supabase_rest_}"
+admin_sql -c "ALTER ROLE authenticator SET csdm.s3_isolated = 'on'"
+trap 'admin_sql -c "ALTER ROLE authenticator RESET csdm.s3_isolated" >/dev/null 2>&1; docker restart "$rest" >/dev/null 2>&1; rm -rf "$work"' EXIT
+docker restart "$rest" > /dev/null
+for i in $(seq 1 30); do curl -fs -o /dev/null "$(jq -r .API_URL "$api_env")/rest/v1/" -H "apikey: $(jq -r .ANON_KEY "$api_env")" && break; sleep 1; done
+API_URL="$(jq -r .API_URL "$api_env")" ANON_KEY="$(jq -r .ANON_KEY "$api_env")" SERVICE_ROLE_KEY="$(jq -r .SERVICE_ROLE_KEY "$api_env")" CONTAINER="$container" \
+ DENO_NO_UPDATE_CHECK=1 "$deno_bin" run --quiet --allow-net --allow-env --allow-read --allow-run=docker db/csdm/s3/test-api.ts "$work/s3env"
+
 # Nothing in public was written, and S2's own verification still holds.
 manifest > "$work/legacy-after"
 cmp "$work/legacy-before" "$work/legacy-after"
@@ -46,14 +60,14 @@ echo 'PASS P public content and views exact after S3 (RC12 manifest unchanged)'
 # S2's verify.sql, after S3 has committed. Its legacy checks are kept whole
 # (exact reconstruction of every legacy match, review contexts, provenance of
 # every delta). Four lines describe S2's own state and are restated for S3:
-# 36 tables (duty_label_map), revision >= 1 instead of = 1, and the crew-count
+# 37 tables (duty_label_map, upload), revision >= 1 instead of = 1, and the crew-count
 # and no-invented-state checks scoped to legacy contest assignments, since S3
 # adds duty-block assignments and may mark them replaced or cancelled.
-sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>36/" \
+sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>37/" \
     -e "s/write_mode<>'legacy' OR revision_no<>1)/write_mode<>'legacy' OR revision_no<1)/" \
     -e "s/IF (SELECT count(\*) FROM csdm.assignment)<>/IF (SELECT count(*) FROM csdm.assignment WHERE target_contest_id IS NOT NULL)<>/" \
     -e "s/EXISTS(SELECT 1 FROM csdm.assignment WHERE status<>'planned'/EXISTS(SELECT 1 FROM csdm.assignment WHERE target_contest_id IS NOT NULL AND status<>'planned'/" \
     db/csdm/s2/verify.sql > "$work/verify-s3.sql"
 test "$(diff db/csdm/s2/verify.sql "$work/verify-s3.sql" | grep -c '^>')" = 4
 p < "$work/verify-s3.sql" 2>&1 | sed -n 's/^NOTICE:  //p'
-echo 'S3 RECEIVE, RESOLVE, PLAN, COMMIT AND REVERSAL ISOLATED PASS'
+echo 'S3 ENGINE AND ENTRY POINT ISOLATED PASS'

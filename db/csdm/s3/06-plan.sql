@@ -247,7 +247,8 @@ BEGIN
  GROUP BY a.official_id, db.code ON CONFLICT (key) DO NOTHING;
 
  -- Sync the plan's own issues: same key, same row; gone, closed.
- UPDATE s3_p_issue SET detail = detail || jsonb_build_object('origin','plan','key',key,'candidates',to_jsonb(candidates));
+ UPDATE s3_p_issue SET detail = detail || jsonb_build_object('origin','plan','key',key,'candidates',to_jsonb(candidates))
+ WHERE true;  -- every row; safeupdate refuses an UPDATE without WHERE
  UPDATE csdm.import_issue i SET code = q.code, severity = q.severity, detail = q.detail
  FROM s3_p_issue q WHERE i.batch_id = p_batch AND i.resolved_at IS NULL AND i.detail->>'origin' = 'plan' AND i.detail->>'key' = q.key;
  INSERT INTO csdm.import_issue(competition_id, batch_id, candidate_key, code, severity, detail)

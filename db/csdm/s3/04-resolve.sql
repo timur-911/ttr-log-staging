@@ -312,7 +312,8 @@ BEGIN
   END IF;
  END LOOP;
  UPDATE s3_queue SET candidates = ARRAY(SELECT DISTINCT u FROM unnest(candidates) u ORDER BY u),
-  detail = detail || jsonb_build_object('origin', 'resolver', 'key', key, 'cells', cardinality(candidates));
+  detail = detail || jsonb_build_object('origin', 'resolver', 'key', key, 'cells', cardinality(candidates))
+ WHERE true;  -- every row; the API's connections load safeupdate, which refuses an UPDATE without WHERE
 
  -- Bring the stored queue in line: same key, same row; gone, closed with why.
  UPDATE csdm.import_issue i SET code = q.code, severity = q.severity,
