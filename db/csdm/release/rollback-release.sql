@@ -5,6 +5,7 @@
 -- The bucket is emptied and removed through the Storage API by the runner
 -- before this, because Storage owns its objects.
 \set ON_ERROR_STOP 1
+SET client_min_messages = warning;
 \if :{?discard_shadow}
 \else
 \set discard_shadow no

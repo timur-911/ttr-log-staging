@@ -31,13 +31,15 @@ The sandbox guards (`csdm.s2_isolated`, `csdm.s3_isolated`) are unchanged; the m
 - Full S2+S3 suite: 100 checks pass, including the new X (switched off ⇒ `ENGINE_DISABLED`).
 - `rehearse.sh` (S7-1…S7-5): from RC12 alone, preflight → apply → verify → upload refused while off → switch on → the workbench end to end in a real browser (W1–W6) → switch off → rollback refused without `discard_shadow` and nothing deleted → rollback → RC12 manifest of `public` byte-identical → apply again → rollback again → identical.
 
-Not yet shown: the backfill against **real** production data. It can stop on data the fixture lacks (for example a competition without a valid time zone). That is what step 4.1 is for.
+Real data, 23 December 2026 (owner's choice: production read with SELECT only, nothing written there). Production's `public` schema matched the sandbox column for column; the only difference was the body of `ttr_can_view_login_log`, which the release does not use. The application tables the release reads were copied into the sandbox (1 competition `chengdu-2026`, Asia/Shanghai; 20 teams, 155 players, 19 officials, 63 matches, 60 reviews, 4 profiles). Sign-in accounts were replaced by placeholders, and the sheet observations and supplemental reviews, which only enter the backfill's fingerprint, were left out. On that copy: preflight PASS, apply PASS (S2's exact reconstruction of all 63 matches and 60 reviews, release checks), the engine refused while off, rollback, `public` identical, apply again, rollback, identical. The backfill raised 16 warnings `V13_TIME_UNCERTAIN` (a match's start follows an earlier match that the data does not date). This is S2's designed behaviour, not a stop. The copy was then erased and the RC12 fixture restored.
+
+Step 1 below is therefore done, except for one thing: a real PDF imported on real data, which needs the engine switched on (step 8).
 
 ## 4. Steps
 
 Each step: who, and what proves it worked. Owner = Timur.
 
-1. **Rehearsal on a copy of production** (owner provides a Supabase branch or a restored copy; nothing on production). Run `release.sh apply` against it, then `rehearse`-style checks by hand: switch on, one real PDF through the workbench on a past competition, switch off, `rollback`. Fix any backfill stop found here before going further. *Go/no-go 1.*
+1. **Rehearsal on a copy of production.** Done on 23 December 2026, see §3. To repeat it: read production with SELECT only, load into the sandbox. Run `release.sh apply` against it, then `rehearse`-style checks by hand: switch on, one real PDF through the workbench on a past competition, switch off, `rollback`. Fix any backfill stop found here before going further. *Go/no-go 1.*
 2. **Backup**: confirm a fresh point-in-time/daily backup of production exists, note its time.
 3. **Expose `csdm_api`**: add it to the API exposed schemas (Dashboard → API settings) *before* step 4's `09-api.sql` is needed by the API; the schema is created empty first if needed (`CREATE SCHEMA csdm_api; REVOKE ALL ON SCHEMA csdm_api FROM PUBLIC`).
 4. **Apply**: `CSDM_DB_URL=… CSDM_CONFIRM=<host> release.sh apply`. Must end `APPLY PASS`. *Go/no-go 2*: the S2 verification shows exact reconstruction for every competition.
@@ -62,6 +64,5 @@ After rollback, remove `csdm_api` from the exposed schemas, then drop the empty 
 ## 6. What the owner needs to do or give
 
 - Attach `timur-911/ttr-log` to this work (step 7).
-- A Supabase branch or a restored copy for step 1.
 - SMTP credentials (entered as function secrets by the owner, not passed through chat).
 - Explicit approval for each of steps 3–8 on production.
