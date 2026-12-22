@@ -12,7 +12,9 @@ BEGIN
   WHERE to_regclass(t) IS NULL;
  IF missing IS NOT NULL THEN RAISE EXCEPTION 'missing: %', missing; END IF;
  IF to_regnamespace('csdm') IS NOT NULL THEN RAISE EXCEPTION 'csdm already exists: this release installs it, it does not upgrade it'; END IF;
- IF to_regnamespace('csdm_api') IS NOT NULL AND (EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'csdm_api'::regnamespace) OR EXISTS (SELECT 1 FROM pg_class WHERE relnamespace = 'csdm_api'::regnamespace))
+ -- Name lookups, not ::regnamespace: a cast is evaluated even when the schema is absent.
+ IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'csdm_api')
+ OR EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'csdm_api')
  THEN RAISE EXCEPTION 'csdm_api exists and is not empty'; END IF;
  IF EXISTS (SELECT 1 FROM storage.buckets WHERE id = 'csdm-sources') THEN RAISE EXCEPTION 'bucket csdm-sources already exists'; END IF;
  IF EXISTS (SELECT 1 FROM public.competitions c WHERE NOT EXISTS (SELECT 1 FROM pg_timezone_names z WHERE z.name = c.timezone)) THEN RAISE EXCEPTION 'a competition has an unknown time zone'; END IF;
