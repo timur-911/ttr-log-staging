@@ -67,10 +67,10 @@ echo 'PASS P public content and views exact after S3 (RC12 manifest unchanged)'
 # S2's verify.sql, after S3 has committed. Its legacy checks are kept whole
 # (exact reconstruction of every legacy match, review contexts, provenance of
 # every delta). Four lines describe S2's own state and are restated for S3:
-# 38 tables (duty_label_map, upload, retention_notice), revision >= 1 instead of = 1, and the crew-count
+# 39 tables (engine_gate, duty_label_map, upload, retention_notice), revision >= 1 instead of = 1, and the crew-count
 # and no-invented-state checks scoped to legacy contest assignments, since S3
 # adds duty-block assignments and may mark them replaced or cancelled.
-sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>38/" \
+sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>39/" \
     -e "s/write_mode<>'legacy' OR revision_no<>1)/write_mode<>'legacy' OR revision_no<1)/" \
     -e "s/IF (SELECT count(\*) FROM csdm.assignment)<>/IF (SELECT count(*) FROM csdm.assignment WHERE target_contest_id IS NOT NULL)<>/" \
     -e "s/EXISTS(SELECT 1 FROM csdm.assignment WHERE status<>'planned'/EXISTS(SELECT 1 FROM csdm.assignment WHERE target_contest_id IS NOT NULL AND status<>'planned'/" \

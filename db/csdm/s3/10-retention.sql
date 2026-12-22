@@ -14,7 +14,7 @@
 -- Replaces the 30-day sweep of 09-api.sql. Isolated restore ONLY.
 BEGIN;
 DO $$ BEGIN
- IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on'
+ IF (current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on' AND current_setting('csdm.release',true) IS DISTINCT FROM 'csdm-v1')
  OR current_database() <> 'postgres' OR current_user <> 'postgres'
  OR current_setting('server_version_num')::int/10000 <> 17
  OR to_regprocedure('csdm_api.record_upload(uuid,text,text,bigint,text,text)') IS NULL

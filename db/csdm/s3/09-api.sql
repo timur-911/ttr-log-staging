@@ -12,7 +12,7 @@
 -- csdm_api.record_upload and csdm_api.sweep_uploads; nothing in csdm is granted.
 BEGIN;
 DO $$ BEGIN
- IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on'
+ IF (current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on' AND current_setting('csdm.release',true) IS DISTINCT FROM 'csdm-v1')
  OR current_database() <> 'postgres' OR current_user <> 'postgres'
  OR current_setting('server_version_num')::int/10000 <> 17
  OR to_regprocedure('csdm.reverse_revision(text,bigint,text)') IS NULL
@@ -58,6 +58,8 @@ CREATE FUNCTION csdm_api.record_upload(p_actor uuid, p_competition text, p_sha25
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE u uuid;
 BEGIN
+ BEGIN PERFORM csdm.s3_require_isolated();
+ EXCEPTION WHEN raise_exception THEN RETURN jsonb_build_object('status','REJECTED','code','ENGINE_DISABLED','message','schedule import is switched off'); END;
  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE user_id = p_actor AND role = 'admin') THEN
   RETURN jsonb_build_object('status','REJECTED','code','V12_AUTH_DENIED','message','uploads require an admin');
  END IF;

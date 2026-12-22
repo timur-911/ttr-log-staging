@@ -5,7 +5,7 @@
 -- Reference data only. Isolated restore ONLY.
 BEGIN;
 DO $$ BEGIN
- IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on'
+ IF (current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on' AND current_setting('csdm.release',true) IS DISTINCT FROM 'csdm-v1')
  OR current_database() <> 'postgres' OR current_user <> 'postgres'
  OR to_regprocedure('csdm.role_of(text,text)') IS NULL
  THEN RAISE EXCEPTION 'S3 roles require S3 resolve on an explicit isolated PostgreSQL 17 restore'; END IF;

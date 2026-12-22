@@ -26,6 +26,7 @@ const MESSAGES = {
   OPEN_BLOCKER: 'Something still needs settling before this can be approved.',
   IDEMPOTENCY_CONFLICT: 'This save was already used for a different preview. Build the preview again.',
   DELETED: 'The file has been deleted under the retention rule.',
+  ENGINE_DISABLED: 'Schedule import is switched off on this site.',
   INTERNAL: 'The server could not complete this. Nothing was written.'
 };
 const explain = r => `${MESSAGES[r?.code] || r?.message || 'Something went wrong.'}${r?.code ? ` (${r.code})` : ''}`;

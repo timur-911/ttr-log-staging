@@ -4,7 +4,7 @@ BEGIN ISOLATION LEVEL REPEATABLE READ;
 SET LOCAL search_path=pg_catalog,public;
 SET LOCAL TIME ZONE 'UTC';
 DO $$ BEGIN
- IF current_setting('csdm.s2_isolated',true) IS DISTINCT FROM 'on'
+ IF (current_setting('csdm.s2_isolated',true) IS DISTINCT FROM 'on' AND current_setting('csdm.release',true) IS DISTINCT FROM 'csdm-v1')
  OR current_database()<>'postgres' OR current_user<>'postgres' OR current_setting('server_version_num')::int/10000<>17
  THEN RAISE EXCEPTION 'Refusing non-isolated backfill'; END IF;
 END $$;

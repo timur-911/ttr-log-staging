@@ -13,7 +13,7 @@
 -- Isolated restore ONLY. No grants: no browser or service role can call this.
 BEGIN;
 DO $$ BEGIN
- IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on'
+ IF (current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on' AND current_setting('csdm.release',true) IS DISTINCT FROM 'csdm-v1')
  OR current_database() <> 'postgres' OR current_user <> 'postgres'
  OR current_setting('server_version_num')::int/10000 <> 17
  OR to_regclass('csdm.import_batch') IS NULL
@@ -23,12 +23,28 @@ DO $$ BEGIN
 END $$;
 SET LOCAL search_path=pg_catalog,public;
 
--- Every S3 entry point refuses to run outside the sandbox, whoever calls it.
+-- The engine's switch. Off by default: every S3 entry point refuses until
+-- the owner turns it on with a reason (S7 release plan). In the isolated
+-- sandbox the session marker csdm.s3_isolated=on stands in for it.
+CREATE TABLE csdm.engine_gate (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+ enabled boolean NOT NULL DEFAULT false,
+ mode text NOT NULL DEFAULT 'shadow' CHECK (mode IN ('shadow')),
+ changed_by text NOT NULL DEFAULT current_user,
+ changed_at timestamptz NOT NULL DEFAULT now(),
+ reason text NOT NULL DEFAULT 'installed switched off'
+);
+INSERT INTO csdm.engine_gate DEFAULT VALUES;
+ALTER TABLE csdm.engine_gate ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON csdm.engine_gate FROM PUBLIC, anon, authenticated, service_role;
+
+-- Every S3 entry point refuses while the switch is off, whoever calls it.
 CREATE FUNCTION csdm.s3_require_isolated() RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
- IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on' THEN
-  RAISE EXCEPTION 'S3 engine runs only in the isolated sandbox (csdm.s3_isolated=on)';
+ IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on'
+ AND NOT coalesce((SELECT enabled FROM csdm.engine_gate), false) THEN
+  RAISE EXCEPTION 'ENGINE_DISABLED: schedule import is switched off';
  END IF;
 END $$;
 

@@ -203,16 +203,17 @@ BEGIN
  RAISE NOTICE 'PASS G no grant to anon, authenticated or service_role';
 END $$;
 
--- Outside the sandbox marker, the engine refuses to run at all.
+-- Outside the sandbox marker, the engine runs only when its switch is on.
 DO $$ BEGIN
+ IF (SELECT enabled FROM csdm.engine_gate) THEN RAISE EXCEPTION 'FAIL the engine was installed switched on'; END IF;
  PERFORM set_config('csdm.s3_isolated','off',true);
  BEGIN
   PERFORM csdm.receive_batch('{}','[]');
-  RAISE EXCEPTION 'FAIL ran outside the sandbox';
+  RAISE EXCEPTION 'FAIL ran while switched off';
  EXCEPTION WHEN raise_exception THEN
-  IF SQLERRM NOT LIKE 'S3 engine runs only%' THEN RAISE; END IF;
+  IF SQLERRM NOT LIKE 'ENGINE_DISABLED:%' THEN RAISE; END IF;
  END;
  PERFORM set_config('csdm.s3_isolated','on',true);
- RAISE NOTICE 'PASS X the engine refuses to run without the isolation marker';
+ RAISE NOTICE 'PASS X installed switched off: without the switch (or the sandbox marker) the engine refuses to run';
 END $$;
 SELECT 'S3 RECEIVE TESTS PASS';

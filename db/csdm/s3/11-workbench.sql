@@ -3,7 +3,7 @@
 -- Read-only, admin-only, no new grants. Isolated restore ONLY.
 BEGIN;
 DO $$ BEGIN
- IF current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on'
+ IF (current_setting('csdm.s3_isolated',true) IS DISTINCT FROM 'on' AND current_setting('csdm.release',true) IS DISTINCT FROM 'csdm-v1')
  OR current_database() <> 'postgres' OR current_user <> 'postgres'
  OR to_regprocedure('csdm_api.retention_plan(timestamptz)') IS NULL
  THEN RAISE EXCEPTION 'S3 workbench reads require S3 retention on an explicit isolated restore'; END IF;
