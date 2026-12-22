@@ -1,6 +1,6 @@
 # CSDM S3 — Server entry point, upload and retention, design v1.0
 
-**Status:** proposed, 22 December 2026. Section 2: the owner chose option A (a server upload function) on 22 December 2026. Section 5 (retention) needs owner approval before real ingestion (master specification §6, open decision 7). Nothing here is deployed.
+**Status:** proposed, 22 December 2026. Section 2: the owner chose option A (a server upload function) on 22 December 2026. Section 5 (retention) carries the owner's decisions of 22 December 2026: the rule, and notification by email over the owner's own SMTP mailbox. Nothing here is deployed.
 **Depends on:** S3 engine as built (`db/csdm/s3/01`–`08`), master specification §6 (service interface), §8 (security).
 
 ## 0. What this adds
@@ -73,10 +73,13 @@ These are tested through the real HTTP API of the local stack (PostgREST + GoTru
 - The current PDF importer (`schedule-import.js`) keeps writing `public.team_matches` until cutover (S7). The new path is reachable only from the workbench page (next step) and writes only `csdm`.
 - Realtime, cache invalidation by revision and the workbench UI belong to the workbench step.
 
-## 5. Retention (needs owner approval)
+## 5. Retention (owner decisions of 22 December 2026)
 
-Proposed defaults:
-- A document any committed revision cites is kept as long as the competition exists. Deleting it would leave evidence pointing at nothing.
-- An upload never received, or received only by batches that ended `REJECTED`, `CANCELLED`, or stayed a draft, is deleted after **30 days**, bytes and row; the batch history keeps its sha256 and name.
-- Deletion is by `csdm.sweep_uploads()`, which lists what may go, and the server function, which deletes the bytes; run by hand first, on a schedule later.
+**Rule.** A competition's source files are kept until the end of the third calendar day after its end date (`public.competitions.ends_on`), in the competition's own time zone: they go at the start of `ends_on + 4 days`, local. A day before, every admin receives an email.
+
+- **What goes:** the bytes in `csdm-sources` and the `csdm.upload` rows. **What stays:** `source_document` (name, sha256, size, now with `bytes_deleted_at`), every evidence row that cites it, the schedule and its history. The evidence link then answers *"the file was deleted on … under the retention rule"*.
+- **The warning is never skipped.** Deletion happens at the later of the due time and the notice plus one day. If the mail server refuses the letter, nothing is recorded, the next run tries again, and the file stays until a day after a letter that did go.
+- **Files uploaded after a deletion** (a late correction) start a new cycle: their own letter, then deletion a day later.
+- **Mechanism:** `csdm_api.retention_plan / retention_notified / retention_deleted` (service role only) and the server function `server/csdm-retention`, run once a day by the scheduler (at cutover: `pg_cron` calling the function through `pg_net` with the service key). Only the service key can run it.
+- **Mail:** the owner's own mailbox over SMTP. Supabase Edge Functions refuse outgoing ports 25 and 587, so submission is on **465 (implicit TLS)**, which Gmail and most hosts support; with Gmail, an app password. Secrets at cutover: `SMTP_HOST`, `SMTP_PORT=465`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, optional `SITE_URL`. The client (`smtp.ts`) has no dependencies; the letter is plain text in Russian with the date in the competition's zone.
 - Quota: at most 10 documents per batch, 15 MB each.

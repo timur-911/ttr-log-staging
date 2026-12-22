@@ -7,22 +7,19 @@
 //          → {status:'STORED', upload_id, sha256, byte_count}
 //   GET    ?document=<source_document id>
 //          → {url} signed for a few minutes (evidence drill-down)
-//   POST   ?sweep=1                                                retention (§5)
-//          → {deleted: [object keys]}
 //
 // Every call needs an admin's own token. The sha256 that the engine compares
 // with the envelope (V14) is computed here, from the bytes that are stored.
 
-export type Env = { url: string; anonKey: string; serviceKey: string; maxBytes?: number; sweepMinDays?: number; signSeconds?: number };
+export type Env = { url: string; anonKey: string; serviceKey: string; maxBytes?: number; signSeconds?: number };
 
 const BUCKET = "csdm-sources";
-const json = (status: number, body: unknown) =>
+export const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refuse = (status: number, code: string, message: string) => json(status, { status: "REJECTED", code, message });
 
 export function makeHandler(env: Env) {
   const maxBytes = env.maxBytes ?? 15 * 1024 * 1024;
-  const sweepMinDays = env.sweepMinDays ?? 30;
   const signSeconds = env.signSeconds ?? 300;
   const service = { apikey: env.serviceKey, authorization: `Bearer ${env.serviceKey}` };
 
@@ -101,23 +98,11 @@ export function makeHandler(env: Env) {
     return json(200, { url: `${env.url}/storage/v1${sb.signedURL}`, expires_in: signSeconds });
   }
 
-  async function sweep() {
-    const list = await rpc("sweep_uploads", { p_days: sweepMinDays, p_delete: false }, service);
-    const keys: string[] = list.body?.object_keys ?? [];
-    if (keys.length) {
-      const d = await fetch(`${env.url}/storage/v1/object/${BUCKET}`, { method: "DELETE", headers: { ...service, "content-type": "application/json" }, body: JSON.stringify({ prefixes: keys }) });
-      if (!d.ok) return json(502, { status: "ERROR", code: "STORAGE", message: "bytes could not be deleted; rows kept" });
-    }
-    await rpc("sweep_uploads", { p_days: sweepMinDays, p_delete: true }, service);
-    return json(200, { status: "SWEPT", deleted: keys });
-  }
-
   return async (req: Request): Promise<Response> => {
     try {
       const url = new URL(req.url);
       const who = await caller(req);
       if (who instanceof Response) return who;
-      if (req.method === "POST" && url.searchParams.has("sweep")) return await sweep();
       if (req.method === "POST") return await upload(req, url, who);
       if (req.method === "GET" && url.searchParams.has("document")) return await sign(url, req);
       return refuse(405, "METHOD", "POST a PDF, or GET ?document=");

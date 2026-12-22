@@ -4,6 +4,7 @@
 //   deno run --allow-net --allow-env --allow-read --allow-run test-api.ts <envelope dir>
 // Env: API_URL, ANON_KEY, SERVICE_ROLE_KEY, CONTAINER.
 import { makeHandler } from "../../../server/csdm-upload/handler.ts";
+import { makeHandler as makeRetention } from "../../../server/csdm-retention/handler.ts";
 
 const url = Deno.env.get("API_URL")!, anon = Deno.env.get("ANON_KEY")!, service = Deno.env.get("SERVICE_ROLE_KEY")!;
 const container = Deno.env.get("CONTAINER")!;
@@ -150,16 +151,101 @@ let batch = "", plan: any, key = crypto.randomUUID();
   pass("U5 an admin gets a 5-minute link to exactly the stored bytes; a non-admin gets none; the bucket is not public");
 }
 
-// Retention: what no committed revision cites goes, bytes and row; the rest stays.
+// Retention (owner decision of 22 December 2026): ends_on + 3 calendar days,
+// every admin emailed a day before. A fake SMTP server on 127.0.0.1 speaks
+// the protocol to the real client; only TLS is left out.
 {
-  const sweeper = makeHandler({ url, anonKey: anon, serviceKey: service, sweepMinDays: 0 });
-  const r = await (await sweeper(new Request("http://fn.local/csdm-upload?sweep=1", { method: "POST", headers: { authorization: `Bearer ${admin}` } }))).json();
-  check(r.status === "SWEPT" && r.deleted.some((k: string) => k.startsWith("synthetic-other/")) && !r.deleted.includes(`synthetic-cup/${digest}.pdf`), "sweep", r);
-  check(await sql("select count(*) from storage.objects where bucket_id = 'csdm-sources' and name like 'synthetic-other/%'") === "0", "swept bytes remain");
-  check(await sql(`select count(*) from storage.objects where bucket_id = 'csdm-sources' and name = 'synthetic-cup/${digest}.pdf'`) === "1", "cited bytes swept");
-  check(await sql("select count(*) from csdm.upload where competition_id = 'synthetic-other'") === "0", "swept rows remain");
-  const o = await (await sweeper(new Request("http://fn.local/csdm-upload?sweep=1", { method: "POST", headers: { authorization: `Bearer ${official}` } }))).status;
-  check(o === 403, "non-admin sweep");
-  pass("U6 retention: an upload no committed revision cites is deleted, bytes and row; the cited document stays; only an admin can run it");
+  const mails: { auth: string; from: string; rcpt: string[]; data: string }[] = [];
+  let failAuth = false;
+  const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+  const port = (listener.addr as Deno.NetAddr).port;
+  (async () => {
+    for await (const conn of listener) {
+      (async () => {
+        const w = (l: string) => conn.write(new TextEncoder().encode(l + "\r\n"));
+        const m = { auth: "", from: "", rcpt: [] as string[], data: "" };
+        let buf = "", inData = false;
+        await w("220 fake ESMTP");
+        const chunk = new Uint8Array(65536);
+        for (;;) {
+          const n = await conn.read(chunk).catch(() => null);
+          if (n === null) break;
+          buf += new TextDecoder().decode(chunk.subarray(0, n));
+          let i;
+          while ((i = buf.indexOf(inData ? "\r\n.\r\n" : "\r\n")) >= 0) {
+            const line = buf.slice(0, i); buf = buf.slice(i + (inData ? 5 : 2));
+            if (inData) { m.data = line; inData = false; mails.push({ ...m }); await w("250 queued"); continue; }
+            if (line.startsWith("EHLO")) await w("250-fake\r\n250 AUTH PLAIN");
+            else if (line.startsWith("AUTH PLAIN")) { m.auth = atob(line.slice(11)); await w(failAuth ? "535 bad credentials" : "235 ok"); }
+            else if (line.startsWith("MAIL FROM:")) { m.from = line.slice(10); await w("250 ok"); }
+            else if (line.startsWith("RCPT TO:")) { m.rcpt.push(line.slice(8)); await w("250 ok"); }
+            else if (line === "DATA") { inData = true; await w("354 go"); }
+            else if (line === "QUIT") { await w("221 bye"); conn.close(); return; }
+            else await w("500 what");
+          }
+        }
+      })();
+    }
+  })();
+  let clock = new Date();
+  const run = makeRetention({ url, serviceKey: service, now: () => clock, siteUrl: "https://ttr.example.test",
+    smtp: { host: "127.0.0.1", port, user: "robot@example.test", password: "app-password", from: "robot@example.test", insecure: true } });
+  const call = async (at: string, auth = `Bearer ${service}`) => {
+    clock = new Date(at);
+    const r = await run(new Request("http://fn.local/csdm-retention", { method: "POST", headers: { authorization: auth } }));
+    return { http: r.status, body: await r.json() };
+  };
+  const files = (comp: string) => sql(`select count(*) from storage.objects where bucket_id = 'csdm-sources' and name like '${comp}/%'`);
+
+  check(await sql("select csdm.retention_due('2026-01-03','UTC') = '2026-01-07 00:00+00' and csdm.retention_due('2026-01-03','Asia/Almaty') = '2026-01-06 19:00+00'") === "t", "due date");
+  check((await call("2026-01-06T00:00:00Z", `Bearer ${admin}`)).http === 401, "an admin token runs retention");
+  check((await call("2026-01-06T00:00:00Z", "")).http === 401, "anon runs retention");
+  const early = await call("2026-01-05T23:59:00Z");
+  check(early.body.notified.length === 0 && early.body.deleted.length === 0 && mails.length === 0, "too early", early);
+  pass("R1 due = start of ends_on + 4 days in the competition's zone (Almaty: 19:00 UTC the day before); only the service key runs it; nothing happens before the eve");
+
+  const eve = await call("2026-01-06T00:00:00Z");
+  check(eve.http === 200 && eve.body.notified.join() === "synthetic-cup,synthetic-other" && mails.length === 2, "notice", eve);
+  const m = mails[0];
+  const text = new TextDecoder().decode(Uint8Array.from(atob(m.data.split("\r\n\r\n")[1].replace(/\r\n/g, "")), (c) => c.charCodeAt(0)));
+  const subject = new TextDecoder().decode(Uint8Array.from(atob(/Subject: =\?UTF-8\?B\?([^?]+)\?=/.exec(m.data)![1]), (c) => c.charCodeAt(0)));
+  check(m.auth === "\0robot@example.test\0app-password" && m.rcpt.includes("<admin@example.test>") && m.rcpt.length === 1, "envelope", m);
+  check(subject.includes("Synthetic Cup") && text.includes("7 января 2026") && text.includes("Записанное расписание") && text.includes("https://ttr.example.test"), "letter", { subject, text });
+  const again = await call("2026-01-06T06:00:00Z");
+  check(again.body.notified.length === 0 && mails.length === 2, "second notice", again);
+  const notYet = await call("2026-01-06T23:59:00Z");
+  check(notYet.body.deleted.length === 0 && await files("synthetic-cup") === "1", "deleted before the date", notYet);
+  pass("R2 on the eve every admin gets one letter per competition, in Russian, with the date in the competition's zone and what remains; once; nothing goes before the date");
+
+  const doc = await sql(`select id from csdm.source_document where competition_id = 'synthetic-cup' and sha256 = '${digest}'`);
+  const evidence = await sql("select count(*) || '/' || (select revision_no from csdm.competition_state where competition_id='synthetic-cup') from csdm.evidence");
+  const due = await call("2026-01-07T00:00:00Z");
+  check(due.http === 200 && due.body.deleted.length === 2, "deletion", due);
+  check(await files("synthetic-cup") === "0" && await files("synthetic-other") === "0", "bytes remain");
+  check(await sql("select count(*) from csdm.upload") === "0", "upload rows remain");
+  check(await sql(`select bytes_deleted_at = '2026-01-07 00:00+00' and sha256 = '${digest}' from csdm.source_document where id = '${doc}'`) === "t", "document record");
+  check(await sql("select count(*) || '/' || (select revision_no from csdm.competition_state where competition_id='synthetic-cup') from csdm.evidence") === evidence, "evidence or schedule changed");
+  const link = await (await up(admin, `document=${doc}`, "", "GET")).json();
+  check(link.code === "DELETED" && /2026-01-07/.test(link.message), "link to a deleted file", link);
+  pass("R3 at the date the bytes and upload rows go; the document keeps its name and digest with the deletion date; evidence and schedule untouched; the evidence link says the file was deleted and when");
+
+  // A file uploaded after the deletion starts a new cycle. If the letter fails, the file stays.
+  const late = await (await up(admin, "competition=synthetic-cup&name=late.pdf", pdf("late correction"))).json();
+  check(late.status === "STORED", "late upload", late);
+  failAuth = true;
+  const failed = await call("2026-02-01T00:00:00Z");
+  check(failed.http === 207 && failed.body.notified.length === 0 && failed.body.errors.length === 1 && failed.body.deleted.length === 0, "failed letter", failed);
+  check(!JSON.stringify(failed.body).includes("app-password"), "password in the report");
+  const stillHere = await call("2026-02-05T00:00:00Z");
+  check(stillHere.body.deleted.length === 0 && await files("synthetic-cup") === "1", "deleted without a letter", stillHere);
+  failAuth = false;
+  const sent = await call("2026-02-06T00:00:00Z");
+  check(sent.body.notified.join() === "synthetic-cup" && mails.length === 3, "letter after the failure", sent);
+  check((await call("2026-02-06T23:00:00Z")).body.deleted.length === 0 && await files("synthetic-cup") === "1", "deleted less than a day after the letter");
+  const gone = await call("2026-02-07T00:00:00Z");
+  check(gone.body.deleted.length === 1 && await files("synthetic-cup") === "0", "late file", gone);
+  check(await sql("select count(*) from csdm.retention_notice where competition_id = 'synthetic-cup'") === "2", "cycles");
+  pass("R4 a file uploaded after the deletion gets its own cycle; a letter the mail server refuses keeps the file (and the report has no password); the deletion comes a full day after the letter that did go");
+  listener.close();
 }
 console.log(`S3 API TESTS PASS (${passes})`);
