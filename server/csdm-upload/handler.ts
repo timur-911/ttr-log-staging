@@ -19,11 +19,14 @@ const BUCKET = "csdm-sources";
 export const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const refuse = (status: number, code: string, message: string) => json(status, { status: "REJECTED", code, message });
+/** A secret key (sb_secret_…) goes in apikey only: it is not a JWT. A legacy service_role JWT goes in both. */
+export const serviceHeaders = (key: string): Record<string, string> =>
+  key.startsWith("sb_") ? { apikey: key } : { apikey: key, authorization: `Bearer ${key}` };
 
 export function makeHandler(env: Env) {
   const maxBytes = env.maxBytes ?? 15 * 1024 * 1024;
   const signSeconds = env.signSeconds ?? 300;
-  const service = { apikey: env.serviceKey, authorization: `Bearer ${env.serviceKey}` };
+  const service = serviceHeaders(env.serviceKey);
 
   async function rpc(name: string, args: unknown, headers: Record<string, string>, schema = "csdm_api") {
     const r = await fetch(`${env.url}/rest/v1/rpc/${name}`, {

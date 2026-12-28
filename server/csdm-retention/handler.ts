@@ -12,6 +12,8 @@ import { type Mail, type Smtp, send } from "./smtp.ts";
 
 export type Env = {
   url: string; serviceKey: string; smtp: Smtp; siteUrl?: string;
+  /** keys a caller may present (Authorization: Bearer, or apikey); default: serviceKey */
+  acceptKeys?: string[];
   /** tests only: the run's clock */
   now?: () => Date;
   /** tests only: replaces SMTP */
@@ -47,7 +49,14 @@ export function notice(c: { name: string; ends_on: string; due_at: string; timez
 }
 
 export function makeHandler(env: Env) {
-  const service = { apikey: env.serviceKey, authorization: `Bearer ${env.serviceKey}` };
+  const service: Record<string, string> = env.serviceKey.startsWith("sb_") ? { apikey: env.serviceKey } : { apikey: env.serviceKey, authorization: `Bearer ${env.serviceKey}` };
+  const accept = (env.acceptKeys ?? [env.serviceKey]).filter(Boolean);
+  const authorized = (req: Request) => {
+    const bearer = req.headers.get("authorization") ?? "", apikey = req.headers.get("apikey") ?? "";
+    let ok = false;
+    for (const k of accept) ok = sameSecret(bearer, `Bearer ${k}`) || sameSecret(apikey, k) || ok;
+    return ok;
+  };
   const rpc = async (name: string, args: unknown) => {
     const r = await fetch(`${env.url}/rest/v1/rpc/${name}`, {
       method: "POST", headers: { ...service, "content-type": "application/json", "content-profile": "csdm_api", "accept-profile": "csdm_api" }, body: JSON.stringify(args),
@@ -59,7 +68,7 @@ export function makeHandler(env: Env) {
   const mailer = env.mailer ?? ((m: Mail) => send(env.smtp, m));
 
   return async (req: Request): Promise<Response> => {
-    if (req.method !== "POST" || !sameSecret(req.headers.get("authorization") ?? "", `Bearer ${env.serviceKey}`)) {
+    if (req.method !== "POST" || !authorized(req)) {
       return json(401, { status: "REJECTED", code: "V12_AUTH_DENIED" });
     }
     const now = (env.now?.() ?? new Date()).toISOString();
