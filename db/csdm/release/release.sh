@@ -19,10 +19,10 @@ cd "$(dirname "$0")/../../.."
 cmd="${1:-}"
 if [ -n "${CSDM_CONTAINER:-}" ]; then
   target="$CSDM_CONTAINER"
-  psql_() { docker exec -i -e PGOPTIONS="${PGOPTIONS_EXTRA:-}" "$CSDM_CONTAINER" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"; }
+  psql_() { docker exec -i "$CSDM_CONTAINER" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"; }
 elif [ -n "${CSDM_DB_URL:-}" ]; then
-  target="$(python3 -c 'import sys,urllib.parse;print(urllib.parse.urlparse(sys.argv[1]).hostname)' "$CSDM_DB_URL")"
-  psql_() { PGOPTIONS="${PGOPTIONS_EXTRA:-}" psql "$CSDM_DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
+  target="$(printf '%s' "$CSDM_DB_URL" | sed -E 's#^[^@]*@([^:/?]+).*#\1#')"
+  psql_() { psql "$CSDM_DB_URL" -X -q -v ON_ERROR_STOP=1 "$@"; }
 else echo "set CSDM_CONTAINER or CSDM_DB_URL" >&2; exit 2; fi
 confirm() { [ "${CSDM_CONFIRM:-}" = "$target" ] || { echo "Refusing: set CSDM_CONFIRM=$target to $cmd on $target" >&2; exit 2; }; }
 files=(db/csdm/s2/foundation.sql db/csdm/s2/backfill.sql
@@ -42,7 +42,9 @@ case "$cmd" in
   apply)
     confirm
     psql_ -At < db/csdm/release/preflight.sql
-    for f in "${files[@]}"; do PGOPTIONS_EXTRA='-c csdm.release=csdm-v1' psql_ < "$f" > /dev/null; echo "applied $f"; done
+    # The release marker is set inside the session, not as a startup option,
+    # so it also passes through Supabase's connection pooler.
+    for f in "${files[@]}"; do { echo "SET csdm.release = 'csdm-v1';"; cat "$f"; } | psql_ > /dev/null; echo "applied $f"; done
     verify
     echo "APPLY PASS on $target: installed switched off; turn on with db/csdm/release/gate.sql" ;;
   verify) verify ;;
