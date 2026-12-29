@@ -151,6 +151,7 @@ $('scheduleFile').addEventListener('change', ready);
 // The date printed in the schedule's header fills the date field, so a new day is not stored under the last one.
 const fmtDay = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 $('scheduleFile').addEventListener('change', async () => {
+  $('dateCheck').hidden = true;
   const file = $('scheduleFile').files[0], comp = state.competition;
   if (!file || !comp) return;
   const d = printedDate(await pageItemsFromFile(file).catch(() => null));
@@ -178,6 +179,32 @@ window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => { e.preventDefault(); if (!$('app').hidden) putFiles($('scheduleFile'), pdfs(e.dataTransfer)); });
 
 // --- 1. Read here, store there, receive -------------------------------------
+// A date that is already saved, or differs from the one printed, is confirmed by hand before reading.
+// Suggested: today, when the tournament is on; otherwise its first day with nothing saved.
+const isoToday = () => { const t = new Date(); return new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+function suggestDate(taken) {
+  const c = state.competition, today = isoToday();
+  if (today >= c.starts_on && today <= c.ends_on) return today;
+  for (let d = new Date(`${c.starts_on}T00:00:00Z`); d.toISOString().slice(0, 10) <= c.ends_on; d.setUTCDate(d.getUTCDate() + 1)) {
+    const x = d.toISOString().slice(0, 10);
+    if (x !== taken && !state.savedDates?.has(x)) return x;
+  }
+  return taken;
+}
+function askDate(text, suggested) {
+  $('dateCheckText').textContent = text;
+  $('realDate').min = state.competition.starts_on; $('realDate').max = state.competition.ends_on;
+  $('realDate').value = suggested;
+  $('dateCheck').hidden = false; $('realDate').focus();
+  say('Confirm the date of this file.', true);
+}
+$('dateCheckGo').addEventListener('click', () => {
+  const d = $('realDate').value, file = $('scheduleFile').files[0], c = state.competition;
+  if (!d || d < c.starts_on || d > c.ends_on) return say(`Choose a date from ${fmtDay(c.starts_on)} to ${fmtDay(c.ends_on)}.`, true);
+  $('dutyDate').value = d; state.dateOk = `${file.name}|${file.size}|${d}`;
+  $('dateCheck').hidden = true; ready(); $('read').click();
+});
+$('dateCheckCancel').addEventListener('click', () => { $('dateCheck').hidden = true; say(''); });
 $('read').addEventListener('click', () => busy($('read'), async () => {
   const file = $('scheduleFile').files[0], comp = state.competition;
   if (!file || !comp) return;
@@ -190,8 +217,11 @@ $('read').addEventListener('click', () => busy($('read'), async () => {
   const roster = { entries: new Map(readRoster(pages).entries) };
   for (const rf of $('rosterFile').files) for (const [ref, entry] of readRoster(await pageItemsFromFile(rf)).entries) if (!roster.entries.has(ref)) roster.entries.set(ref, entry);
   roster.groups = groupIndex(roster);
-  const printed = printedDate(pages);
-  if (printed && printed !== $('dutyDate').value) return say(`The file is dated ${fmtDay(printed)}, but the date chosen is ${fmtDay($('dutyDate').value)}. Set the date to the one printed, or choose the right file.`, true);
+  const date = $('dutyDate').value, printed = printedDate(pages);
+  const why = printed && printed !== date ? `The file is dated ${fmtDay(printed)}, but the date chosen is ${fmtDay(date)}.`
+    : state.savedDates?.has(date) ? `A schedule for ${fmtDay(date)} is already saved. If this file changes that day, keep the date; if it is for another day, set the real one.`
+    : null;
+  if (why && state.dateOk !== `${file.name}|${file.size}|${date}`) return askDate(why, printed && printed !== date ? printed : date === printed ? date : suggestDate(date));
   const cells = doc.blocks.reduce((a, b) => a + b.assignments.length, 0);
   if (!cells) return say('No duties were read in this file. Check that it is a duty schedule.', true);
   const sha256 = await sha256Hex(file);
@@ -560,6 +590,10 @@ async function loadHistory() {
   const h = await api('history', { competition: state.competition.id });
   if (h.status === 'ERROR') return say(explain(h), true);
   state.revision = h.revision_no;
+  // Days that already have a saved schedule. Read through the Schedule page's reading; until that is
+  // installed the page cannot tell, and asks nothing.
+  const sch = await api('schedule', { competition: state.competition.id }).catch(() => null);
+  state.savedDates = Array.isArray(sch?.duties) ? new Set(sch.duties.map(d => d.date)) : null;
   $('history').innerHTML = h.revisions.map(r => `<tr><td>${r.revision_no}</td><td>${esc(new Date(r.committed_at).toLocaleString())}</td><td class="wrap">${esc(r.reason)}</td><td>${r.changes}</td>
     <td>${r.origin === 'document' || r.origin === 'reversal' ? `<button data-reverse="${r.revision_no}">Undo…</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing saved through the workbench yet.</td></tr>';
 }

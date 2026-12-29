@@ -71,6 +71,11 @@ td.wrap{white-space:normal}
         <div><label for="rosterFile">Separate roster, if the schedule has none (optional, read here only)</label>
           <div class="wb-drop" data-drop="rosterFile"><input type="file" id="rosterFile" accept="application/pdf" multiple class="wide"><small class="muted">Drag PDFs here, or choose them.</small></div></div>
       </div>
+      <div id="dateCheck" class="wb-drop" style="margin-top:12px" hidden>
+        <p id="dateCheckText"></p>
+        <div class="row"><label>Real date of the duties in this file<input type="date" id="realDate"></label>
+          <button id="dateCheckGo">Read with this date</button><button type="button" id="dateCheckCancel">Cancel</button></div>
+      </div>
       <div class="row" style="margin-top:14px"><button class="primary" id="read" disabled>Read and check</button></div>
       <p class="muted" id="readSummary"></p>
     </section>

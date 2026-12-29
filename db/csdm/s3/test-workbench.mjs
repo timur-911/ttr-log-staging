@@ -120,6 +120,24 @@ try {
   pass('W4 preview of one duty and three officials, approved and saved as revision 2; history lists it');
   await shot('4-saved');
 
+  // The same day again: the page asks for the real date first, suggesting a day with nothing saved.
+  // It knows the saved days through the Schedule page's reading (15-schedule-read.sql).
+  if (sql(`select to_regprocedure('csdm_api.schedule(text)') is not null`) === 't') {
+    await page.click('#refreshHistory');
+    await page.setInputFiles('#scheduleFile', pdfPath);
+    await page.fill('#dutyDate', '2026-01-02');
+    const batches = sql(`select count(*) from csdm.import_batch where competition_id = 'synthetic-other'`);
+    await page.click('#read');
+    await page.waitForSelector('#dateCheck:not([hidden])');
+    check(/already saved/.test(await page.locator('#dateCheckText').innerText()), 'says the day is saved');
+    const suggested = await page.inputValue('#realDate');
+    check(suggested && suggested !== '2026-01-02', `suggests another day (${suggested})`);
+    check(sql(`select count(*) from csdm.import_batch where competition_id = 'synthetic-other'`) === batches, 'nothing stored before the date is confirmed');
+    await page.click('#dateCheckCancel');
+    check(await page.locator('#dateCheck').isHidden(), 'cancel closes it');
+    pass('W9 a day already saved: the real date is asked for before reading, another day suggested');
+  } else console.log('W9 skipped: the Schedule page reading is not installed');
+
   await page.click('#history button[data-reverse="2"]');
   await page.fill('#history input', 'Sheet for 2 January was withdrawn');
   await page.click('#history td button');
