@@ -62,6 +62,24 @@ function validateReview(r){
  if(!d||Boolean(d.inconclusive)!==(r.outcome==='inconclusive'))return 'Decision and outcome do not agree';
  return null;
 }
+// Imported schedules (csdm_api on the real site): synthetic crews, no real people.
+const importedOfficials=['Demo Umpire Aldan','Demo Umpire Berik','Demo Umpire Chen','Demo Umpire Dita','Demo Umpire Emre','Demo Umpire Farah','Demo Umpire Goran','Demo Umpire Hana','Demo Umpire Ivo','Demo Umpire Jun','Demo Umpire Kemal','Demo Umpire Lina'].map((name,i)=>({name,association:['AAA','BBB','CCC','DDD','ZZZ'][i%5]}));
+const importedDuties=(dates,times,tables)=>dates.flatMap((date,d)=>[...times.flatMap((time,t)=>Array.from({length:tables},(_,k)=>{const p=i=>importedOfficials[(d*5+t*tables*3+k*3+i)%importedOfficials.length],pair=[['AAA','BBB'],['CCC','DDD'],['AAA','CCC'],['BBB','DDD']][(d+t+k)%4].join('-');return {date,time,kind:'table_crew',place:{kind:'table',label:'Table '+(k+1),table_number:k+1},match:d===dates.length-1&&t===times.length-1?null:{tie:pair,round:d===dates.length-1?'Semifinal':'Group '+(k%2+1)},crew:[{role:'U',...p(0)},{role:'AU',...p(1)},...(k%2?[]:[{role:'RESERVE',...p(2)}])]};})),{date,time:times[0],kind:'call_area',place:{kind:'area',label:'Call area',table_number:null},match:null,crew:[{role:'CALL_AREA',...importedOfficials[(d*5+11)%importedOfficials.length]}]}]);
+const imported=[
+ {id:'demo-cup',name:'Demo Team Cup 2026',starts_on:'2026-12-01',ends_on:'2026-12-03',timezone:'Asia/Shanghai',updated_at:'2026-11-30T08:00:00Z',published:true,duties:importedDuties(['2026-12-01','2026-12-02','2026-12-03'],['10:00','14:00','18:30'],4)},
+ {id:'demo-open',name:'Demo Open 2025',starts_on:'2025-10-11',ends_on:'2025-10-12',timezone:'Asia/Kolkata',updated_at:'2025-10-10T08:00:00Z',published:false,duties:importedDuties(['2025-10-11','2025-10-12'],['11:00','17:00'],2)}
+];
+const importedPublished=()=>({...Object.fromEntries(imported.map(x=>[x.id,x.published])),...get('schedule-published',{})});
+function importedRpc(name,args={}){
+ const no=(code,message)=>ok({status:'ERROR',code,message});
+ if(!session()||!actor())return no('V12_AUTH_DENIED','Sign in with a site role');
+ const flags=importedPublished(),view=({duties,...x})=>({...x,published:flags[x.id]}),seen=x=>flags[x.id]||admin();
+ if(name==='schedules')return ok(clone(imported.filter(seen).map(x=>{const {updated_at,...r}=view(x);return r;})));
+ const x=imported.find(i=>i.id===args.competition);
+ if(name==='schedule')return x&&seen(x)?ok(clone({...view(x),duties:x.duties})):no('NOT_FOUND','No published schedule for this tournament');
+ if(name==='publish_schedule'){if(!admin())return no('V12_AUTH_DENIED','Administrators only');if(!x)return no('NOT_FOUND','No such schedule');set('schedule-published',{...get('schedule-published',{}),[x.id]:args.published===true});return ok({status:'OK',id:x.id,published:args.published===true});}
+ return fail('Unknown demo RPC','PGRST202');
+}
 class Query{
  constructor(t){this.t=t;this.filters=[];this.sorts=[];this.start=0;this.end=Infinity;this.mode='select';this.returning=false;}
  select(){this.returning=true;return this;}
@@ -116,6 +134,7 @@ class Query{
 }
 window.stagingDB={
  from:t=>new Query(t),
+ schema:name=>({rpc:async(fn,args)=>name==='csdm_api'?importedRpc(fn,args):fail('Unknown demo schema','PGRST106')}),
  auth:{
   getSession:async()=>ok({session:session()}),
   signInWithPassword:async({email})=>{const a=accounts.find(a=>a.email===String(email).trim().toLowerCase());if(!a)return fail('Use a listed demo email; never enter a real password','invalid_credentials');const s={user:{id:a.id,email:a.email},demoSession:crypto.randomUUID()};set('session',s);emit('SIGNED_IN',s);return ok({session:s});},

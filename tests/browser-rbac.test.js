@@ -58,7 +58,7 @@ function schedulePdf(){
 (async()=>{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));origin='http://127.0.0.1:'+server.address().port;
  browser=await chromium.launch({headless:true});console.log('Chromium '+browser.version());
- await scenario('B01','Anonymous access all six routes',async p=>{for(const file of ['index','journal','dashboard','statistics','export','login-log']){await open(p,file+'.html');await visible(p,'#login');await visible(p,'#app',false);}});
+ await scenario('B01','Anonymous access all seven routes',async p=>{for(const file of ['schedule','index','journal','dashboard','statistics','export','login-log']){await open(p,file+'.html');await visible(p,'#login');await visible(p,'#app',false);}});
  for(const who of Object.keys(accounts))await scenario('B02-'+who,'Role navigation and journal actions: '+who,async p=>{
   await login(p,who);await ready(p,'journal');const rs=await rows(p);assert.equal(rs.length,32);assert.equal(await p.locator('#journalTable tbody tr').count(),32);
   await visible(p,'[data-nav-page="entry"]',who!=='observer');await visible(p,'#loginLogTab',who==='owner');
@@ -80,5 +80,27 @@ function schedulePdf(){
  await scenario('B15','Owner entitlement independent of role and revoked without profile',async p=>{await login(p,'owner');await ready(p,'journal');await p.evaluate(()=>TTRStaging.setRole('demo-admin','observer'));await p.locator('#reloadJournal').click();await waitText(p,'#identity',/Observer/);await ready(p,'journal');await nav(p,'loginLog');await p.evaluate(()=>TTRStaging.removeProfile('demo-admin'));await p.locator('#loginLogRefresh').click();await visible(p,'#authRetry');await visible(p,'#app',false);assert.equal(await p.locator('#loginLogBody tr').count(),0);});
  await scenario('B16','Signout then different account clears old workspace/cache',async p=>{await login(p,'owner');await ready(p,'journal');await nav(p,'loginLog');await p.locator('#logout').click();await visible(p,'#login');await visible(p,'#app',false);assert.equal(await p.locator('#loginLogBody tr').count(),0);await p.locator('#email').fill(accounts.observer);await p.locator('#password').fill('synthetic-demo');await p.locator('#loginForm button').click();await ready(p,'journal');await waitText(p,'#identity',/Observer/);await visible(p,'#loginLogTab',false);assert.equal(await p.locator('[data-edit]').count(),0);assert.equal(await p.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('ttr-data-cache-v1:')&&k.includes('demo-admin')).length),0);});
  await scenario('B17','Direct mock API bypass and denied state unchanged in browser',async p=>{await login(p,'observer');await ready(p,'journal');const before=await rows(p);const r=await p.evaluate(async()=>{const db=window.stagingDB,a=(await db.from('ttr_reviews').select()).data[0];return [await db.from('ttr_reviews').insert({...a,id:'bypass'}),await db.from('ttr_reviews').update({notes:'bypass'}).eq('id',a.id).select(),await db.from('ttr_reviews').delete().eq('id',a.id).select(),await db.from('profiles').update({role:'admin'}).select(),await db.rpc('ttr_can_view_login_log')];});assert.equal(r[0].error.code,'42501');assert.deepEqual(r[1].data,[]);assert.deepEqual(r[2].data,[]);assert.equal(r[3].error.code,'42501');assert.equal(r[4].data,false);await unchanged(p,before);});
+ for(const who of ['mo','observer'])await scenario('S01-'+who,'Schedule page: published crews only, no publishing: '+who,async p=>{
+  await login(p,who);await ready(p,'journal');await nav(p,'schedule');
+  assert.deepEqual(await p.locator('#schTournament option').allTextContents(),['Demo Team Cup 2026']);await visible(p,'#schAdmin',false);
+  assert.deepEqual(await p.locator('#schGrid thead th').allTextContents(),['Time','Table 1','Table 2','Table 3','Table 4','Call area']);
+  assert.deepEqual(await p.locator('#schGrid .sch-time').allTextContents(),['10:00','14:00','18:30']);
+  const first=p.locator('#schGrid tbody tr').first().locator('td').first();assert.equal(await first.locator('.sch-match').textContent(),'AAA-BBB');assert.deepEqual(await first.locator('.sch-role').allTextContents(),['U','AU','R']);
+  await p.locator('#schDays button').nth(2).click();assert.equal(await p.locator('#schDays .active').getAttribute('data-day'),'2026-12-03');assert.equal(await p.locator('#schGrid tbody tr').last().locator('.sch-match').count(),0);
+  const r=await p.evaluate(async()=>{const api=window.stagingDB.schema('csdm_api');return [(await api.rpc('schedule',{competition:'demo-open'})).data.code,(await api.rpc('publish_schedule',{competition:'demo-open',published:true})).data.code];});assert.deepEqual(r,['NOT_FOUND','V12_AUTH_DENIED']);
+ });
+ await scenario('S02','Administrator publishes and withdraws a schedule',async p=>{
+  await login(p,'admin','schedule.html');await ready(p,'schedule');await p.locator('#schTournament').selectOption('demo-open');await waitText(p,'#schState',/^Not published/);
+  await p.locator('#schPublish').click();await waitText(p,'#schState',/^Published/);assert.equal(await p.locator('#schTournament').inputValue(),'demo-open');
+  await p.locator('#logout').click();await visible(p,'#login');await login(p,'observer','schedule.html');await ready(p,'schedule');assert.equal(await p.locator('#schTournament option').count(),2);
+  await p.locator('#logout').click();await visible(p,'#login');await login(p,'admin','schedule.html');await ready(p,'schedule');for(const id of ['demo-cup','demo-open']){await p.locator('#schTournament').selectOption(id);await waitText(p,'#schMeta',id==='demo-cup'?/Shanghai/:/Kolkata/);await p.locator('#schPublish').click();await waitText(p,'#schState',/^Not published/);}
+  await p.locator('#logout').click();await visible(p,'#login');await login(p,'observer','schedule.html');await ready(p,'schedule');await visible(p,'#schEmpty');await visible(p,'#schGridWrap',false);assert.match(await p.locator('#schEmpty').textContent(),/No schedule has been published/);
+ });
+ await scenario('S03','Schedule page before the database update, and on a failure',async p=>{
+  await login(p,'mo');await ready(p,'journal');await p.addInitScript(()=>{let real;Object.defineProperty(window,'stagingDB',{configurable:true,get:()=>real,set:v=>{real={...v,schema:()=>({rpc:async()=>({data:null,error:{code:window.scheduleCode||'PGRST106',message:'synthetic failure'}})})};}});});
+  await open(p,'schedule.html');await ready(p,'schedule');await visible(p,'#schEmpty');assert.match(await p.locator('#schEmpty').textContent(),/not available/);
+  await p.addInitScript(()=>{window.scheduleCode='XX000';});await open(p,'schedule.html');await waitText(p,'#status',/synthetic failure/);
+ });
+ await scenario('S04','Schedule on a phone: no sideways scrolling',async p=>{await p.setViewportSize({width:390,height:844});await login(p,'mo','schedule.html');await ready(p,'schedule');assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page wider than the screen');assert.equal(await p.locator('#schGrid td').first().evaluate(e=>getComputedStyle(e).display),'block');});
  console.log('BROWSER SUMMARY '+passes+' PASS / '+failures+' FAIL');fs.writeFileSync(path.join(output,'report.json'),JSON.stringify({passes,failures,report},null,2));if(failures)process.exitCode=1;
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{if(browser)await browser.close();server.close();});

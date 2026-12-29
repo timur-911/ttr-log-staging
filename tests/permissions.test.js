@@ -22,7 +22,7 @@ for(const role of ['admin','match_official','observer']){
  check(role+' owner entitlement',P.can('audit.read',P.context('u1',role,true)),true);
  check(role+' non-owner audit page',P.canPage('loginLog',c),false);
  check(role+' owner audit page',P.canPage('loginLog',P.context('u1',role,true)),true);
- for(const page of ['entry','journal','dashboard','statistics','export'])check(role+' '+page,P.canPage(page,c),page!=='entry'||role!=='observer');
+ for(const page of ['schedule','entry','journal','dashboard','statistics','export'])check(role+' '+page,P.canPage(page,c),page!=='entry'||role!=='observer');
  check(role+' landing',P.landing(c),role==='observer'?'journal':'entry');
  check(role+' unknown page',P.canPage('constructor',c),false);
  check(role+' unknown permission',P.can('constructor',c),false);
