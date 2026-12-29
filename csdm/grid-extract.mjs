@@ -32,7 +32,7 @@ const RE = {
   time:     /^(\d{1,2}):(\d{2})$/,
   // Issuers separate the officials of one duty with a comma, a plus, a hyphen
   // or a slash. Order carries the roles: first the umpire, then the assistant.
-  officials:/^\d{1,3}(?:\s*[,+\-\/]\s*\d{1,3})*$/,
+  officials:/^\d{1,3}(?:\s*[,+\-\/]\s*\d{1,3})*(?:\s*[,\/])?$/,
   tie:      /^[A-Z]{3}\s?-\s?[A-Z]{3}$/,
   round:    /^(?:MS|WS|MD|WD|XD|BS|GS|BD|GD|XT|MT|WT|U\d{2})\s*(?:R\s?\d{1,3}|QF|SF|Q-?F|S-?F|F|Final|Round|Rd|KO(?:\s?\d{1,2}\s?-\s?\d{1,2})?|Prog(?:\s?KO)?|Stg\s?\d*|Stage\s?\d*|Group\s?[A-Z]?|1\/\d+|\(\d+\/\d+\))$/i,
   stageOnly:/^(?:R\s?\d{1,3}|QF|SF|Q-?F|S-?F|Final|KO\s?\d{1,2}\s?-\s?\d{1,2}|\(\d+\/\d+\))$/i,
@@ -277,7 +277,7 @@ function looksLikeContinuation(rows, grid) {
 
 function classify(text) {
   if (RE.officials.test(text)) {
-    return { type: 'officials', numbers: text.split(/[,+\-\/]/).map(s => Number(s.trim())).filter(n => Number.isFinite(n)) };
+    return { type: 'officials', numbers: text.split(/[,+\-\/]/).map(s => s.trim()).filter(Boolean).map(Number).filter(n => Number.isFinite(n)) };
   }
   if (RE.tie.test(text))       return { type: 'tie', value: text.replace(/\s/g, '') };
   if (RE.round.test(text))     return { type: 'round', value: text.replace(/\s+/g, ' ') };

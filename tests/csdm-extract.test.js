@@ -446,6 +446,10 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
     ok('K the day reserves are no crew', !all.some(a => a.refs.includes(7) || a.refs.includes(8)));
     ok('K the day reserves are reported', d.pages[0].issues.some(i => /Reserve Umpires: 7,8/.test(i.message)));
     ok('K start time, not end time', all.every(a => a.time === '10:00' || a.time === '18:00'));
+    const slip = grid.extractDocument([{ ...F.rosterBelowWithDayReserves[0], items: F.rosterBelowWithDayReserves[0].items.map(i => i.text === '1,3,5' ? { ...i, text: '1,3,5,' } : i) }]);
+    const t1 = slip.pages[0].blocks.flatMap(b => b.assignments).find(a => a.column === 'Table 1');
+    check('K a comma after the last number ("1,3,5,") is read as the crew 1, 3, 5', t1?.officialRefs, [1, 3, 5]);
+    ok('K and is not reported as unreadable', !slip.pages[0].issues.some(i => /1,3,5,/.test(i.message)));
     const r = roster.readRoster(F.rosterBelowWithDayReserves);
     check('K roster still read', r.count, 2);
   }
