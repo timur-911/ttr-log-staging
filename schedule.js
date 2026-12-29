@@ -40,6 +40,7 @@
    const match=d.match?.tie||d.match?.matchup;
    if(d.match?.round)box.append(el('div','sch-round',d.match.round));
    if(match)box.append(el('div','sch-match',match));
+  else if(d.kind==='table_crew')box.append(el('div','sch-match sch-tbc','Teams to be confirmed'));
    for(const p of d.crew){
     const row=el('div','sch-person');
     if(CREW[p.role]&&d.kind==='table_crew'){const r=el('abbr','sch-role',CREW[p.role]);r.title=CREW_NAMES[p.role];row.append(r);}

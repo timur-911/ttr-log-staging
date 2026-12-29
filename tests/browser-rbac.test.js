@@ -86,7 +86,7 @@ function schedulePdf(){
   assert.deepEqual(await p.locator('#schGrid thead th').allTextContents(),['Time','Table 1','Table 2','Table 3','Table 4','Call area']);
   assert.deepEqual(await p.locator('#schGrid .sch-time').allTextContents(),['10:00','14:00','18:30']);
   const first=p.locator('#schGrid tbody tr').first().locator('td').first();assert.equal(await first.locator('.sch-match').textContent(),'AAA-BBB');assert.deepEqual(await first.locator('.sch-role').allTextContents(),['U','AU','R']);
-  await p.locator('#schDays button').nth(2).click();assert.equal(await p.locator('#schDays .active').getAttribute('data-day'),'2026-12-03');assert.equal(await p.locator('#schGrid tbody tr').last().locator('.sch-match').count(),0);
+  await p.locator('#schDays button').nth(2).click();assert.equal(await p.locator('#schDays .active').getAttribute('data-day'),'2026-12-03');assert.deepEqual(await p.locator('#schGrid tbody tr').last().locator('.sch-match').allTextContents(),Array(4).fill('Teams to be confirmed'));assert.equal(await p.locator('#schGrid tbody tr').last().locator('.sch-role').first().textContent(),'U');
   const r=await p.evaluate(async()=>{const api=window.stagingDB.schema('csdm_api');return [(await api.rpc('schedule',{competition:'demo-open'})).data.code,(await api.rpc('publish_schedule',{competition:'demo-open',published:true})).data.code];});assert.deepEqual(r,['NOT_FOUND','V12_AUTH_DENIED']);
  });
  await scenario('S02','Administrator publishes and withdraws a schedule',async p=>{
