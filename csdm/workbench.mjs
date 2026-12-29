@@ -234,7 +234,7 @@ async function refreshQueue(resolve = true) {
   $('settleSummary').textContent = blockers.length
     ? `${blockers.length} point(s) to settle before the changes can be previewed.`
     : 'Nothing is left open. Preview the changes.';
-  await renderAliases(q); renderColumns(q); renderBlockers(q);
+  await renderAliases(q); renderColumns(q); await renderBlockers(q);
   $('docLinks').innerHTML = q.documents.map(d => `<button type="button" data-doc="${esc(d.id)}">Open ${esc(d.original_name)}</button>`).join(' ');
   $('buildPlan').disabled = blockers.some(i => i.detail?.origin !== 'plan');
   say(blockers.length ? 'Read and stored. Settle the points below.' : 'Read and stored.');
@@ -303,17 +303,65 @@ function renderColumns(q) {
   }
 }
 
-function renderBlockers(q) {
+// The printed name under a number differs from the person approved for it:
+// the same person written differently, or someone else.
+const isSpelling = i => i.code === 'V14_SOURCE_CONFLICT' && i.detail?.origin === 'resolver' && i.detail?.raw_key != null;
+async function renderSpellings(q, box) {
+  const rows = q.issues.filter(isSpelling);
+  if (!rows.length) return;
+  const atComp = await loadAtCompetition().catch(() => []);
+  const head = document.createElement('div');
+  head.innerHTML = `<h3>Printed name differs from the person chosen (${rows.length})</h3>
+    <p class="muted">Often the same person written differently (initials, order, country code). Confirm it, or choose again. Either is remembered for the competition.</p>`;
+  box.append(head);
+  for (const i of rows) {
+    const d = i.detail;
+    const div = document.createElement('div'); div.className = 'wb-issue';
+    div.innerHTML = `<header><strong>#${esc(d.raw_key)}</strong>
+      <span>printed: <b>${esc(d.printed_name || '')}</b>${d.printed_association ? ` (${esc(d.printed_association)})` : ''}</span>
+      <span>chosen: <b>${esc(d.alias_official || officialName(d.alias_official_id))}</b>${d.alias_association ? ` (${esc(d.alias_association)})` : ''}</span></header>
+      <div class="row"><button data-same>Same person</button><span class="muted">or someone else:</span></div>`;
+    const sel = officialSelect({ raw_key: d.raw_key, provider: 'printed_ref', printed: [{ name: d.printed_name, association: d.printed_association }], suggestions: [] }, null, atComp);
+    sel.dataset.rawKey = d.raw_key;
+    const other = Object.assign(document.createElement('button'), { textContent: 'Choose this one instead' });
+    const row = div.querySelector('.row'); row.append(sel, searchBox(sel), other);
+    const reason = Object.assign(document.createElement('input'), { value: 'Checked against the umpire list', placeholder: 'Reason (required)' });
+    const label = document.createElement('label'); label.textContent = 'Reason'; label.append(reason); div.append(label);
+    div.querySelector('[data-same]').addEventListener('click', e => busy(e.target, async () => {
+      if (!reason.value.trim()) return say('Give a reason.', true);
+      const r = await api('accept_alias_name', { competition: state.competition.id, raw_key: d.raw_key, reason: reason.value.trim() });
+      if (r.status === 'ERROR') return say(explain(r), true);
+      await refreshQueue();
+      say(`#${d.raw_key}: “${d.printed_name}” accepted as the same person.`);
+    }));
+    other.addEventListener('click', () => busy(other, async () => {
+      if (!sel.value || !reason.value.trim()) return say('Choose someone and give a reason.', true);
+      const o = sel.selectedOptions[0];
+      const answer = sel.value === 'printed'
+        ? { as_printed: o.dataset.association ? { name: o.dataset.name, association: o.dataset.association } : { name: o.dataset.name } }
+        : { official_id: Number(sel.value) };
+      const r = await api('replace_alias', { competition: state.competition.id, raw_key: d.raw_key, answer, reason: reason.value.trim() });
+      if (r.status === 'ERROR') return say(explain(r), true);
+      await refreshQueue();
+      say(`#${d.raw_key} settled again.`);
+    }));
+    box.append(div);
+  }
+}
+
+async function renderBlockers(q) {
   const box = $('blockers');
   // The same conflict reported once per official reads as one point with a count.
   const groups = new Map();
-  for (const i of q.issues.filter(i => i.code !== 'DUTY_COLUMN_NOT_CLASSIFIED' && !(i.code === 'V05_REF_MISSING' && i.detail?.key?.startsWith('ref:')))) {
+  for (const i of q.issues.filter(i => i.code !== 'DUTY_COLUMN_NOT_CLASSIFIED' && !isSpelling(i) && !(i.code === 'V05_REF_MISSING' && i.detail?.key?.startsWith('ref:')))) {
     const k = `${i.code}|${[...new Set([...(i.detail?.candidates || []), ...(i.candidate_key ? [i.candidate_key] : [])])].sort().join(',')}`;
     if (groups.has(k)) groups.get(k).times++; else groups.set(k, { ...i, times: 1 });
   }
   const rows = [...groups.values()];
-  if (!rows.length) { box.replaceChildren(); return; }
-  box.innerHTML = `<h3>Other points (${rows.length})</h3>`;
+  box.replaceChildren();
+  await renderSpellings(q, box);
+  if (!rows.length) return;
+  box.insertAdjacentHTML('beforeend', `<h3>Other points (${rows.length})</h3>`);
   for (const i of rows) {
     const keys = [...new Set([...(i.detail?.candidates || []), ...(i.candidate_key ? [i.candidate_key] : [])])];
     const div = document.createElement('div'); div.className = 'wb-issue';

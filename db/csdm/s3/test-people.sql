@@ -102,4 +102,61 @@ BEGIN
  OR has_function_privilege('anon', 'csdm_api.people(text,text,bigint[])', 'EXECUTE') THEN RAISE EXCEPTION 'FAIL grants'; END IF;
  RAISE NOTICE 'PASS W the workbench reads names by id, searches, lists officials and the umpires of the competition; admin only, no grants on the tables';
 END $$;
+
+-- Printed spellings (13-alias-names.sql): the admin's choice is not a conflict;
+-- a different person printed later under the same number is.
+CREATE FUNCTION pg_temp.spelled(d text, who text) RETURNS uuid LANGUAGE plpgsql AS $$
+DECLARE r jsonb;
+BEGIN
+ SELECT csdm.receive_batch(regexp_replace((jsonb_set(jsonb_set(env,'{declared_scope,dates}', to_jsonb(ARRAY[d])),
+   '{candidates,0,fields,officials,value,0,raw_name}', to_jsonb(who)) #- '{candidates,0,fields,officials,value,0,association}')::text,
+   '"reference": "([0-9]+)"', '"reference": "8\1"', 'g')::jsonb, docs) INTO r FROM fx WHERE name='numeric-grid';
+ RETURN (r->>'batch_id')::uuid;
+END $$;
+DO $$
+DECLARE b uuid; k text; r jsonb; n int;
+BEGIN
+ b := pg_temp.spelled('2026-01-21', 'A. Registri');
+ PERFORM csdm.resolve_batch(b);
+ SELECT detail->>'raw_key' INTO k FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL AND code = 'V05_REF_MISSING' AND detail->'printed' <> '[]';
+ -- The admin knows "A. Registri" is the umpire written REGISTRY Ann; everyone else kept as printed.
+ PERFORM csdm.approve_aliases('synthetic-cup', jsonb_build_array(jsonb_build_object('raw_key', k, 'official_id', 1000000503, 'reason', 'known spelling'))
+   || (SELECT jsonb_agg(jsonb_build_object('raw_key', detail->>'raw_key', 'as_printed', jsonb_build_object('name', 'No '||(detail->>'raw_key')), 'reason', 'later'))
+       FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL AND code = 'V05_REF_MISSING' AND detail->>'raw_key' <> k));
+ r := csdm.resolve_batch(b);
+ IF EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL) THEN RAISE EXCEPTION 'FAIL the approved spelling is a conflict: %', r; END IF;
+ IF NOT csdm.alias_name_accepted('synthetic-cup', 'printed_ref', k, 'Registri A', NULL) THEN RAISE EXCEPTION 'FAIL spelling not recorded'; END IF;
+ RAISE NOTICE 'PASS T1 a number settled knowing the printed name: that spelling is accepted, no conflict';
+
+ -- Another document prints someone else under the number: V14, then "same person".
+ b := pg_temp.spelled('2026-01-22', 'Anna Registrova');
+ PERFORM csdm.resolve_batch(b);
+ IF NOT EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL AND code = 'V14_SOURCE_CONFLICT' AND detail->>'raw_key' = k)
+ THEN RAISE EXCEPTION 'FAIL a different printed name is no conflict'; END IF;
+ BEGIN PERFORM csdm.accept_alias_name('synthetic-cup', k, ' '); RAISE EXCEPTION 'FAIL accepted without a reason';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'a reason%' THEN RAISE; END IF; END;
+ n := csdm.accept_alias_name('synthetic-cup', k, 'married name, same umpire');
+ r := csdm.resolve_batch(b);
+ IF n <> 1 OR EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL) THEN RAISE EXCEPTION 'FAIL same person: % %', n, r; END IF;
+ BEGIN PERFORM csdm.accept_alias_name('synthetic-cup', k, 'again'); RAISE EXCEPTION 'FAIL accepted with nothing open';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'V14_SOURCE_CONFLICT%' THEN RAISE; END IF; END;
+ RAISE NOTICE 'PASS T2 a different name printed later is a V14; "same person" accepts it, with a reason, and the batch clears';
+
+ -- And again someone else: "choose someone else" withdraws the alias, kept, and approves the new answer.
+ b := pg_temp.spelled('2026-01-23', 'Zed Unknown');
+ PERFORM csdm.resolve_batch(b);
+ BEGIN PERFORM csdm.replace_alias('synthetic-cup', k, '{"official_id":1000000503}', 'same'); RAISE EXCEPTION 'FAIL replaced with itself';
+ EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT LIKE 'the new answer is the alias%' THEN RAISE; END IF; END;
+ n := csdm.replace_alias('synthetic-cup', k, '{"as_printed":{"name":"Zed Unknown"}}', 'the number was reassigned');
+ r := csdm.resolve_batch(b);
+ IF n <> 1 OR EXISTS (SELECT 1 FROM csdm.import_issue WHERE batch_id = b AND resolved_at IS NULL) THEN RAISE EXCEPTION 'FAIL replace: % %', n, r; END IF;
+ IF (SELECT official_id FROM csdm.alias_withdrawn WHERE raw_key = k) <> 1000000503
+ OR jsonb_array_length((SELECT accepted_names FROM csdm.alias_withdrawn WHERE raw_key = k)) <> 2
+ OR (SELECT official_id FROM csdm.reference_alias WHERE competition_id = 'synthetic-cup' AND raw_key = k) < 2000000000
+ OR NOT EXISTS (SELECT 1 FROM csdm.audit_event WHERE event_type = 'S3_ALIAS_WITHDRAWN' AND detail->>'raw_key' = k)
+ THEN RAISE EXCEPTION 'FAIL the withdrawn alias was not kept'; END IF;
+ IF has_table_privilege('authenticated', 'csdm.alias_withdrawn', 'SELECT') OR has_function_privilege('anon', 'csdm_api.replace_alias(text,text,jsonb,text,text)', 'EXECUTE')
+ OR has_function_privilege('authenticated', 'csdm.replace_alias(text,text,jsonb,text,text)', 'EXECUTE') THEN RAISE EXCEPTION 'FAIL grants'; END IF;
+ RAISE NOTICE 'PASS T3 "someone else" withdraws the alias (kept with its accepted spellings, audited) and approves the new answer; admin only';
+END $$;
 SELECT 'S3 PEOPLE TESTS PASS';

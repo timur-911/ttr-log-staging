@@ -101,3 +101,17 @@ Production steps, each with the owner's approval:
 Evidence: sandbox suite 105 PASS (new N, S, E, W checks and W2 in the
 browser: an umpire found by search and a number kept as printed); rehearsal
 S7-1…S7-6 PASS, S7-6 being this upgrade on a running release.
+
+## 8. Upgrade: printed spellings (migration 13)
+
+First real import: numbers settled with umpires of the database whose names
+are written differently there ("M S Bindu" / MOHANA SASIDHARAN Bindu, MAL /
+MAS) came back as V14 conflicts. `13-alias-names.sql`: each approval records
+the names printed under the number as accepted spellings
+(`alias_printed_name`); V14 is raised only for a spelling not accepted;
+`accept_alias_name` ("same person") and `replace_alias` ("someone else", the
+old alias kept in `alias_withdrawn`) settle an open V14. Workbench: a section
+"Printed name differs from the person chosen" with both actions.
+Production: `release.sh upgrade` (applies 13 only; 46 tables).
+Evidence: suite 109 PASS (T1–T3, W7 in the browser), rehearsal S7-1…S7-6 PASS,
+and upgrade from the release as installed (up to 12) applying 13 alone.

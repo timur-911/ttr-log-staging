@@ -24,6 +24,9 @@ const sql = q => execFileSync('docker', ['exec', container, 'psql', '-X', '-q', 
 // A real PDF the readers must read: two crews at 10:00, numbers only.
 const pdfPath = path.join(fs.mkdtempSync('/tmp/wb-'), 'duties-2-january.pdf');
 fs.writeFileSync(pdfPath, pdfFromPages(F.tieAboveTimeAboveOfficials));
+// A grid with its roster: it prints names beside the numbers.
+const rosterPath = path.join(path.dirname(pdfPath), 'duties-3-january.pdf');
+fs.writeFileSync(rosterPath, pdfFromPages(F.numericGridRosterRight));
 
 // The site, from the repository, with the workbench pointed at the stack.
 const fnPort = 54399, sitePort = 54398, origin = `http://127.0.0.1:${sitePort}`;
@@ -129,6 +132,31 @@ try {
   await page.waitForFunction(() => /revision 3/.test(document.querySelector('.wb-receipt')?.textContent || ''));
   check(sql(`select count(*) from csdm.assignment a join csdm.duty_block d on d.id = a.target_duty_id where d.competition_id = 'synthetic-other' and a.status = 'planned'`) === '0', 'undo wrote');
   pass('W5 undo from the history: the warning must be ticked; saved as revision 3, the crew cancelled');
+
+  // The roster prints "DEMO Bravo (BBB)" under #3, approved above as Synthetic
+  // Official AU: shown as a differing name; "same person", then (once more)
+  // "someone else", kept as printed.
+  await page.fill('#dutyDate', '2026-01-03');
+  await page.setInputFiles('#scheduleFile', rosterPath);
+  await page.click('#read');
+  await page.waitForSelector('#blockers [data-same]');
+  const spell = await page.locator('#blockers .wb-issue', { has: page.locator('[data-same]') }).first().innerText();
+  check(/#3/.test(spell) && /DEMO Bravo/.test(spell) && /Synthetic Official AU/.test(spell), 'differing name shown: ' + spell);
+  await page.click('#blockers [data-same]');
+  await page.waitForFunction(() => !document.querySelector('#blockers [data-same]'));
+  check(sql(`select count(*) from csdm.alias_printed_name n join csdm.reference_alias a on a.id = n.alias_id where a.competition_id = 'synthetic-other' and a.raw_key = '3' and n.printed_name = 'DEMO Bravo'`) === '1', 'same person recorded');
+  await shot('6-same-person');
+  sql(`delete from csdm.alias_printed_name n using csdm.reference_alias a where a.id = n.alias_id and a.competition_id = 'synthetic-other' and a.raw_key = '3'`);
+  await page.setInputFiles('#scheduleFile', rosterPath);
+  await page.click('#read');
+  await page.waitForSelector('#blockers [data-same]');
+  const issue = page.locator('#blockers .wb-issue', { has: page.locator('[data-same]') }).first();
+  await issue.locator('select').selectOption('printed');
+  await issue.locator('button', { hasText: 'Choose this one instead' }).click();
+  await page.waitForFunction(() => !document.querySelector('#blockers [data-same]'));
+  check(sql(`select official_id >= 2000000000 from csdm.reference_alias where competition_id = 'synthetic-other' and raw_key = '3'`) === 't', 'kept as printed instead');
+  check(sql(`select official_id from csdm.alias_withdrawn where competition_id = 'synthetic-other' and raw_key = '3'`) === '2', 'old answer kept');
+  pass('W7 a name printed differently from the person chosen: "same person" from the page, and "someone else" (kept as printed) with the old answer kept');
 
   // A non-admin gets nothing but the notice.
   const other = await browser.newPage();

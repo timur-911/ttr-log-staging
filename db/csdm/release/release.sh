@@ -30,19 +30,19 @@ confirm() { [ "${CSDM_CONFIRM:-}" = "$target" ] || { echo "Refusing: set CSDM_CO
 files=(db/csdm/s2/foundation.sql db/csdm/s2/backfill.sql
   db/csdm/s3/01-duty-block-time.sql db/csdm/s3/02-batch-document-local-id.sql db/csdm/s3/03-receive.sql
   db/csdm/s3/04-resolve.sql db/csdm/s3/05-roles.sql db/csdm/s3/06-plan.sql db/csdm/s3/07-commit.sql
-  db/csdm/s3/08-reverse.sql db/csdm/s3/09-api.sql db/csdm/s3/10-retention.sql db/csdm/s3/11-workbench.sql db/csdm/s3/12-people.sql)
+  db/csdm/s3/08-reverse.sql db/csdm/s3/09-api.sql db/csdm/s3/10-retention.sql db/csdm/s3/11-workbench.sql db/csdm/s3/12-people.sql db/csdm/s3/13-alias-names.sql)
 # Rehearsal only: install the release as it was before a later migration.
 if [ -n "${CSDM_APPLY_UPTO:-}" ]; then
   keep=(); for f in "${files[@]}"; do keep+=("$f"); case "$f" in *"/$CSDM_APPLY_UPTO-"*) break;; esac; done; files=("${keep[@]}")
 fi
 # Later migrations and how to tell they are already installed.
-upgrades=("db/csdm/s3/12-people.sql|csdm.registry_person")
+upgrades=("db/csdm/s3/12-people.sql|csdm.registry_person" "db/csdm/s3/13-alias-names.sql|csdm.alias_printed_name")
 
 verify() {
   # S2's own verification, restated for the tables S3 adds (44) and still
   # requiring revision 1 everywhere: nothing has been imported yet.
-  # 39 tables as shipped, 44 once 12-people.sql is in.
-  n=$(psql_ -At -c "select case when to_regclass('csdm.registry_person') is null then 39 else 44 end")
+  # 39 tables as shipped, 44 once 12-people.sql is in, 46 with 13-alias-names.sql.
+  n=$(psql_ -At -c "select 39 + case when to_regclass('csdm.registry_person') is null then 0 else 5 end + case when to_regclass('csdm.alias_printed_name') is null then 0 else 2 end")
   sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>$n/" db/csdm/s2/verify.sql | psql_ 2>&1 | sed -n 's/^NOTICE:  //p'
   psql_ < db/csdm/release/verify-release.sql
 }
@@ -68,7 +68,7 @@ case "$cmd" in
       else echo "already installed $f"; fi
     done
     # The release checks, except that the switch may be on: the shadow runs.
-    test "$(psql_ -At -c "select count(*) from pg_tables where schemaname='csdm'")" = 44 || { echo "FAIL csdm table count" >&2; exit 1; }
+    test "$(psql_ -At -c "select count(*) from pg_tables where schemaname='csdm'")" = 46 || { echo "FAIL csdm table count" >&2; exit 1; }
     sed "/the engine is switched on/d" db/csdm/release/verify-release.sql | psql_
     echo "UPGRADE PASS on $target" ;;
   rollback)
