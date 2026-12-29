@@ -8,6 +8,8 @@
 <style>
 .wb-step{display:flex;gap:10px;align-items:baseline}.wb-step b{color:var(--accent);font-variant-numeric:tabular-nums}
 .wb-drop{border:1px dashed var(--line);border-radius:9px;padding:14px;background:#101722}
+.wb-drop.over{border-color:var(--accent);background:#14233a}
+.wb-drop small{display:block;margin-top:6px}
 .wb-issue{border-top:1px solid #233041;padding:12px 0;display:grid;gap:8px}
 .wb-issue header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .wb-issue code{color:#eab76b;font-size:12px}
@@ -65,9 +67,9 @@ td.wrap{white-space:normal}
       </div>
       <div class="grid" style="margin-top:12px">
         <div><label for="scheduleFile">Duty schedule (PDF, up to 15 MB)</label>
-          <div class="wb-drop"><input type="file" id="scheduleFile" accept="application/pdf" class="wide"></div></div>
+          <div class="wb-drop" data-drop="scheduleFile"><input type="file" id="scheduleFile" accept="application/pdf" class="wide"><small class="muted">Drag the PDF here, or choose it.</small></div></div>
         <div><label for="rosterFile">Separate roster, if the schedule has none (optional, read here only)</label>
-          <div class="wb-drop"><input type="file" id="rosterFile" accept="application/pdf" multiple class="wide"></div></div>
+          <div class="wb-drop" data-drop="rosterFile"><input type="file" id="rosterFile" accept="application/pdf" multiple class="wide"><small class="muted">Drag PDFs here, or choose them.</small></div></div>
       </div>
       <div class="row" style="margin-top:14px"><button class="primary" id="read" disabled>Read and check</button></div>
       <p class="muted" id="readSummary"></p>

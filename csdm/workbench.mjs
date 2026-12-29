@@ -146,6 +146,23 @@ $('competition').addEventListener('change', onCompetition);
 const ready = () => { $('read').disabled = !($('scheduleFile').files.length && $('issuer').value.trim() && $('dutyDate').value); };
 for (const id of ['scheduleFile', 'issuer', 'dutyDate']) $(id).addEventListener('input', ready);
 $('scheduleFile').addEventListener('change', ready);
+// Drag and drop: onto either box, or anywhere on the page for the schedule.
+const pdfs = dt => [...(dt?.files || [])].filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+function putFiles(input, files) {
+  if (!files.length) return say('Only PDF files can be read here.', true);
+  const dt = new DataTransfer();
+  for (const f of input.multiple ? files : files.slice(0, 1)) dt.items.add(f);
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  say(`${input.multiple ? `${dt.files.length} file(s)` : `“${dt.files[0].name}”`} ready.`);
+}
+for (const zone of document.querySelectorAll('[data-drop]')) {
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); zone.classList.remove('over'); putFiles($(zone.dataset.drop), pdfs(e.dataTransfer)); });
+}
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if (!$('app').hidden) putFiles($('scheduleFile'), pdfs(e.dataTransfer)); });
 
 // --- 1. Read here, store there, receive -------------------------------------
 $('read').addEventListener('click', () => busy($('read'), async () => {
