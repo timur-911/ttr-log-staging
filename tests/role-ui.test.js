@@ -4,7 +4,7 @@ const sandbox={window:{}};
 for(const name of ['permissions.js','role-ui.js'])vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..',name),'utf8'),sandbox);
 const P=sandbox.window.TTRPermissions,U=sandbox.window.TTRRoleUI;
 let n=0;const eq=(a,b,m)=>{assert.equal(a,b,m);n++;};
-const pages=['entry','journal','dashboard','statistics','export','loginLog'];
+const pages=['schedule','entry','journal','dashboard','statistics','export','loginLog'];
 for(const role of ['admin','match_official','observer']){
  for(const owner of [false,true]){
   const c=P.context('u1',role,owner),links=pages.map(p=>({dataset:{navPage:p},hidden:true}));

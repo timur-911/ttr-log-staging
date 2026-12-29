@@ -50,6 +50,12 @@ await denied(db.from('profiles').update({role:'admin'}).eq('user_id','demo-obser
 await login('observer@example.test');eq((await db.from('teams').select().eq('code','AAA').single()).data.name,'Admin renamed','observer reference read');
 before=await snapshot();await denied(db.from('ttr_reviews').insert({...aOwn,id:'observer-forbidden'}));eq(await snapshot(),before,'observer denied insert unchanged');
 S.reset();
+const api=(fn,args)=>db.schema('csdm_api').rpc(fn,args).then(r=>r.data);
+eq((await api('schedules')).code,'V12_AUTH_DENIED','schedules signed out');
+await login('observer@example.test');eq((await api('schedules')).length,1,'published only');eq((await api('schedule',{competition:'demo-open'})).code,'NOT_FOUND','unpublished hidden');eq((await api('publish_schedule',{competition:'demo-open',published:true})).code,'V12_AUTH_DENIED','publishing denied');
+await login('admin2@example.test');eq((await api('schedules')).length,2,'administrator sees all');eq((await api('publish_schedule',{competition:'demo-open',published:true})).published,true,'published');
+await login('observer@example.test');eq((await api('schedule',{competition:'demo-open'})).published,true,'published visible');
+S.reset();
 
 console.log(n+' mock assertions passed');
 })().catch(e=>{throw e});
