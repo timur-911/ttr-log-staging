@@ -45,7 +45,9 @@ const RE = {
   assoc:    /^[A-Z]{3}$/,
   rosterRow:/^(\d{1,3})$/,
   // The heading of a roster printed below the grid rather than beside it.
-  rosterHead:/^(?:No\.?|#|Num|Name|Names|Official|Officials|Ass\.?|Asso\.?|Assoc\.?|ASSO|Association|Nat\.?|Nation)$/i
+  rosterHead:/^(?:No\.?|#|Num|(?:Umpire\s+)?Number|Name|Names|Official|Officials|Ass\.?|Asso\.?|Assoc\.?|ASSO|Association|Nat\.?|Nation|Country|Status|Reserve\s+Umpires?)$/i,
+  // A list of reserves printed beside the roster: standby for the day, no session.
+  dayReserve: /^Reserves?(?:\s+Umpires?)?$/i
 };
 
 // Order inside a cell carries the roles: umpire, assistant umpire, and — in
@@ -376,6 +378,18 @@ function extractWithColumns(page, rows, headerIndex, grid, carried, headerY = nu
     for (const it of rows[i].items) {
       coverage.observed++; coverage.ignored++;
       roster.push({ text: it.text, x: it.x, y: it.y });
+    }
+  }
+  // Reserves listed beside the roster belong to the day, not to a table or a
+  // session, so they are not crews; they are reported for a person to see.
+  if (rosterStart < rows.length) {
+    const head = rows[rosterStart].items.find(it => RE.dayReserve.test(it.text));
+    if (head) {
+      const next = rows[rosterStart].items.filter(it => it.x > head.x).reduce((m, it) => Math.min(m, it.x), Infinity);
+      const refs = [];
+      for (let i = rosterStart + 1; i < rows.length; i++)
+        for (const it of rows[i].items) if (it.x >= head.x - 4 && it.x < next - 4 && RE.officials.test(it.text)) refs.push(it.text);
+      if (refs.length) issues.push({ code: 'UNREADABLE_CELL', message: `${head.text}: ${refs.join(', ')} — reserves for the day printed beside the roster, not a crew of any session; not imported` });
     }
   }
 

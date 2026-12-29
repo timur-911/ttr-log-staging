@@ -428,5 +428,18 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
        none.blocks.some(b => b.assignments.some(a => a.column === 'Review' && a.officialRefs.includes(9))));
   }
 
+  // --- K. reserves for the day beside a roster printed below the grid -----
+  {
+    const d = grid.extractDocument(F.rosterBelowWithDayReserves);
+    const all = d.pages[0].blocks.flatMap(b => b.assignments.map(a => ({ time: b.time, column: a.column, refs: a.officialRefs })));
+    check('K only the two sessions, two tables each', all.length, 4);
+    ok('K the 18:00 crews are the printed ones', all.filter(a => a.time === '18:00').every(a => a.refs.length === 3));
+    ok('K the day reserves are no crew', !all.some(a => a.refs.includes(7) || a.refs.includes(8)));
+    ok('K the day reserves are reported', d.pages[0].issues.some(i => /Reserve Umpires: 7,8/.test(i.message)));
+    ok('K start time, not end time', all.every(a => a.time === '10:00' || a.time === '18:00'));
+    const r = roster.readRoster(F.rosterBelowWithDayReserves);
+    check('K roster still read', r.count, 2);
+  }
+
   console.log(`${n} CSDM extraction assertions passed`);
 })().catch(e => { console.error(e); process.exit(1); });

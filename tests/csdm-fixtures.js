@@ -164,7 +164,25 @@ const numberedColumnsWithMatchups = [page(1, [
   it('42', 542, 366, 10), it('DEMO', 643, 366, 26), it('Lima', 668, 366, 18), it('LLL', 718, 366, 20)
 ], 841.7, 595.4)];
 
+
+// K. Start and end time in the gutter, the roster printed below the grid, and
+// a "Reserve Umpires" list for the day beside its first line (a real layout:
+// the list was once read as a second crew on the last table at the last time).
+const rosterBelowWithDayReserves = [page(1, [
+  it('Start Time', 73, 40), it('End Time', 108, 40), it('Table 1', 149, 40), it('Table 2', 191, 40),
+  it('AAA-BBB', 147, 50), it('CCC-DDD', 188, 50),
+  it('10:00', 80, 55), it('12:00', 113, 55),
+  it('1,3,5', 148, 60), it('2,4,6', 191, 60),
+  it('EEE-FFF', 147, 76), it('GGG-HHH', 188, 76),
+  it('18:00', 80, 80), it('20:00', 113, 80),
+  it('3,5,1', 148, 86), it('4,6,2', 191, 86),
+  it('Umpire Number', 79, 160, 50), it('Name', 171, 160), it('Country', 231, 160), it('Status', 276, 160), it('Reserve Umpires', 323, 160, 50),
+  it('1', 103, 171), it('DEMO Alpha', 139, 171, 60), it('AAA', 238, 171), it('BB', 281, 171), it('7,8', 341, 171),
+  it('2', 103, 182), it('DEMO Bravo', 139, 182, 60), it('BBB', 238, 182), it('BB', 281, 182)
+], 612, 792)];
+
 module.exports = {
+  rosterBelowWithDayReserves,
   reserveShiftAndTableReserve,
   rowPerOfficial,
   numberedColumnsWithMatchups,
