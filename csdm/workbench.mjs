@@ -213,7 +213,9 @@ $('read').addEventListener('click', () => busy($('read'), async () => {
   say('Reading the PDF in this browser…');
   const pages = await pageItemsFromFile(file);
   const profile = catalogue?.get?.(comp.id) ?? null;
-  const doc = readSchedule(pages, { teamEvent: isTeamEvent(profile), videoReview: usesVideoReview(profile) });
+  // A tournament the app's catalogue does not describe (one added from this page) is a team event when its name says so.
+  const teamEvent = isTeamEvent(profile) ?? (/\bteams?\b/i.test(comp.name || '') ? true : null);
+  const doc = readSchedule(pages, { teamEvent, videoReview: usesVideoReview(profile) });
   const roster = { entries: new Map(readRoster(pages).entries) };
   for (const rf of $('rosterFile').files) for (const [ref, entry] of readRoster(await pageItemsFromFile(rf)).entries) if (!roster.entries.has(ref)) roster.entries.set(ref, entry);
   roster.groups = groupIndex(roster);
