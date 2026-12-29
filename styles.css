@@ -128,7 +128,7 @@ body:has(#login:not([hidden])) #status.error{color:#b3261e!important}
 .sch-grid .sch-time{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap;position:sticky;left:0;background:var(--panel);z-index:1}
 .sch-duty+.sch-duty{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 .sch-match{font-weight:700;margin-bottom:6px}.sch-line{display:flex;gap:8px;align-items:baseline;justify-content:space-between;margin-bottom:6px}.sch-line .sch-match{margin:0}
-.sch-enter{padding:4px 9px;font-size:12px;background:none}.sch-by{font-size:12px;color:#aab9c9;margin:-2px 0 6px}
+.sch-enter{flex:none;white-space:nowrap;padding:4px 9px;font-size:12px;background:none}.sch-by{font-size:12px;color:#aab9c9;margin:-2px 0 6px}
 .sch-edit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.sch-edit input{width:64px;padding:7px 8px;margin:0;text-transform:uppercase}.sch-edit input::placeholder{opacity:.45}.sch-edit-actions{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}.sch-edit-actions button{padding:6px 10px;font-size:13px}
 .sch-tbc{font-weight:400;font-style:italic;color:#aab9c9}.sch-round{font-size:12px;color:#aab9c9}
 .sch-person{display:flex;gap:7px;align-items:baseline;padding:2px 0;line-height:1.3}.sch-person .ov-code{margin-left:auto;font-size:12px}
