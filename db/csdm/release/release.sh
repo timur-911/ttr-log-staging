@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # S7 release runner for the CSDM schedule engine (shadow mode).
 #
-#   release.sh preflight|apply|verify|rollback
+#   release.sh preflight|apply|verify|upgrade|rollback
 #
 # Target, one of:
 #   CSDM_CONTAINER=<docker container>          a local stack (rehearsal)
@@ -14,6 +14,8 @@
 # apply installs S2 (schema and backfill from public) and S3 (engine, API
 # surface, retention, workbench reads) under the release marker
 # csdm.release=csdm-v1, switched off. It never writes public.
+# upgrade adds, to an installed release, each later migration it does not
+# hold yet (12-people.sql), whether the engine is on or off, and checks it.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 cmd="${1:-}"
@@ -28,12 +30,20 @@ confirm() { [ "${CSDM_CONFIRM:-}" = "$target" ] || { echo "Refusing: set CSDM_CO
 files=(db/csdm/s2/foundation.sql db/csdm/s2/backfill.sql
   db/csdm/s3/01-duty-block-time.sql db/csdm/s3/02-batch-document-local-id.sql db/csdm/s3/03-receive.sql
   db/csdm/s3/04-resolve.sql db/csdm/s3/05-roles.sql db/csdm/s3/06-plan.sql db/csdm/s3/07-commit.sql
-  db/csdm/s3/08-reverse.sql db/csdm/s3/09-api.sql db/csdm/s3/10-retention.sql db/csdm/s3/11-workbench.sql)
+  db/csdm/s3/08-reverse.sql db/csdm/s3/09-api.sql db/csdm/s3/10-retention.sql db/csdm/s3/11-workbench.sql db/csdm/s3/12-people.sql)
+# Rehearsal only: install the release as it was before a later migration.
+if [ -n "${CSDM_APPLY_UPTO:-}" ]; then
+  keep=(); for f in "${files[@]}"; do keep+=("$f"); case "$f" in *"/$CSDM_APPLY_UPTO-"*) break;; esac; done; files=("${keep[@]}")
+fi
+# Later migrations and how to tell they are already installed.
+upgrades=("db/csdm/s3/12-people.sql|csdm.registry_person")
 
 verify() {
-  # S2's own verification, restated for the tables S3 adds (39) and still
+  # S2's own verification, restated for the tables S3 adds (44) and still
   # requiring revision 1 everywhere: nothing has been imported yet.
-  sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>39/" db/csdm/s2/verify.sql | psql_ 2>&1 | sed -n 's/^NOTICE:  //p'
+  # 39 tables as shipped, 44 once 12-people.sql is in.
+  n=$(psql_ -At -c "select case when to_regclass('csdm.registry_person') is null then 39 else 44 end")
+  sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>$n/" db/csdm/s2/verify.sql | psql_ 2>&1 | sed -n 's/^NOTICE:  //p'
   psql_ < db/csdm/release/verify-release.sql
 }
 
@@ -48,6 +58,19 @@ case "$cmd" in
     verify
     echo "APPLY PASS on $target: installed switched off; turn on with db/csdm/release/gate.sql" ;;
   verify) verify ;;
+  upgrade)
+    confirm
+    test "$(psql_ -At -c "select to_regprocedure('csdm_api.queue(uuid)') is not null")" = t || { echo "Refusing: no installed release" >&2; exit 2; }
+    for u in "${upgrades[@]}"; do
+      f="${u%%|*}"; marker="${u#*|}"
+      if [ "$(psql_ -At -c "select to_regclass('$marker') is null")" = t ]; then
+        { echo "SET csdm.release = 'csdm-v1';"; cat "$f"; } | psql_ > /dev/null; echo "applied $f"
+      else echo "already installed $f"; fi
+    done
+    # The release checks, except that the switch may be on: the shadow runs.
+    test "$(psql_ -At -c "select count(*) from pg_tables where schemaname='csdm'")" = 44 || { echo "FAIL csdm table count" >&2; exit 1; }
+    sed "/the engine is switched on/d" db/csdm/release/verify-release.sql | psql_
+    echo "UPGRADE PASS on $target" ;;
   rollback)
     confirm
     # Every refusal comes before anything is deleted, the files included.
@@ -60,5 +83,5 @@ case "$cmd" in
       done
     fi
     psql_ ${CSDM_DISCARD_SHADOW:+-v discard_shadow=yes} < db/csdm/release/rollback-release.sql ;;
-  *) echo "usage: release.sh preflight|apply|verify|rollback" >&2; exit 2 ;;
+  *) echo "usage: release.sh preflight|apply|verify|upgrade|rollback" >&2; exit 2 ;;
 esac

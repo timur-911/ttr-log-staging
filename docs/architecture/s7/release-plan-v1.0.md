@@ -66,3 +66,38 @@ After rollback, remove `csdm_api` from the exposed schemas, then drop the empty 
 - Attach `timur-911/ttr-log` to this work (step 7).
 - SMTP credentials (entered as function secrets by the owner, not passed through chat).
 - Explicit approval for each of steps 3–8 on production.
+
+## 7. Upgrade: people beyond the app's officials (migration 12)
+
+Owner decision, 29 December 2026: a printed number can be settled as an
+official of the app, an umpire of the owner's umpire database (project Umpires,
+schema `core`), or a person kept exactly as printed, to be sorted out later.
+All three live in `csdm` only; `public` is not written, `write_mode` stays
+`legacy`.
+
+- `db/csdm/s3/12-people.sql`: five tables (`registry_person`,
+  `registry_event_link`, `registry_event_umpire`, `registry_sync`,
+  `printed_person`, RLS on, no grants), the view `csdm.person`, word-set name
+  matching `csdm.name_key`, ranked suggestions (app → umpires assigned to the
+  competition → rest of the registry), `approve_aliases` accepting any person
+  id or `as_printed`, and the admin read `csdm_api.people`. Person ids: app
+  officials keep theirs, registry = 1 000 000 000 + core id, printed from
+  2 000 000 000.
+- `db/csdm/registry/sync-umpires.sh`: reads `core` in a read-only session and
+  loads the registry in one transaction. Never writes Umpires or `public`.
+  `LINK=<competition>=<core event id>` with `LINK_REASON` ties a competition to
+  a core event, so its assigned umpires rank first.
+- Workbench: per number, suggestions, TTR Log officials, umpires at this
+  competition, a search of the umpire database, "Keep as printed", and "Keep
+  every unchosen number as printed".
+
+Production steps, each with the owner's approval:
+
+1. `CSDM_DB_URL=… CSDM_CONFIRM=<host> bash db/csdm/release/release.sh upgrade`
+   (applies 12 if absent, checks 44 tables and the grants; the switch may stay on).
+2. `UMPIRES_DB_URL=… CSDM_DB_URL=… bash db/csdm/registry/sync-umpires.sh`.
+3. Site patch with the workbench changes.
+
+Evidence: sandbox suite 105 PASS (new N, S, E, W checks and W2 in the
+browser: an umpire found by search and a number kept as printed); rehearsal
+S7-1…S7-6 PASS, S7-6 being this upgrade on a running release.

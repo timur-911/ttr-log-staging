@@ -29,6 +29,7 @@ p < db/csdm/s3/08-reverse.sql
 p < db/csdm/s3/09-api.sql
 p < db/csdm/s3/10-retention.sql
 p < db/csdm/s3/11-workbench.sql
+p < db/csdm/s3/12-people.sql
 echo 'PASS M S3 §6.1, batch_document.local_id, receive, resolve, roles, plan, commit, reversal, the API surface and retention applied'
 
 # Synthetic envelopes from the fixture page models, through the real readers.
@@ -38,8 +39,9 @@ docker exec "$container" rm -rf /tmp/s3env
 docker cp "$work/s3env" "$container:/tmp/s3env"
 admin="$(p -At -c "select user_id from public.profiles where role='admin' order by user_id limit 1")"
 official="$(p -At -c "select user_id from public.profiles where role<>'admin' order by user_id limit 1")"
-cat db/csdm/s3/test-receive.sql db/csdm/s3/test-resolve.sql db/csdm/s3/test-plan.sql db/csdm/s3/test-commit.sql db/csdm/s3/test-reverse.sql | p -v admin="$admin" -v official="$official" 2>&1 | sed -n "s/^NOTICE:  //p;/TESTS PASS/p;/ERROR/p;/FAIL/p" | tee "$work/sql-tests"
+cat db/csdm/s3/test-receive.sql db/csdm/s3/test-resolve.sql db/csdm/s3/test-plan.sql db/csdm/s3/test-commit.sql db/csdm/s3/test-reverse.sql db/csdm/s3/test-people.sql | p -v admin="$admin" -v official="$official" 2>&1 | sed -n "s/^NOTICE:  //p;/TESTS PASS/p;/ERROR/p;/FAIL/p" | tee "$work/sql-tests"
 grep -q 'S3 REVERSE TESTS PASS' "$work/sql-tests"
+grep -q 'S3 PEOPLE TESTS PASS' "$work/sql-tests"
 bash db/csdm/s3/test-concurrency.sh "$container" "$admin"
 
 # The entry point through the stack's real HTTP API. The engine's isolation
@@ -67,10 +69,10 @@ echo 'PASS P public content and views exact after S3 (RC12 manifest unchanged)'
 # S2's verify.sql, after S3 has committed. Its legacy checks are kept whole
 # (exact reconstruction of every legacy match, review contexts, provenance of
 # every delta). Four lines describe S2's own state and are restated for S3:
-# 39 tables (engine_gate, duty_label_map, upload, retention_notice), revision >= 1 instead of = 1, and the crew-count
+# 44 tables (engine_gate, duty_label_map, upload, retention_notice, the five people tables), revision >= 1 instead of = 1, and the crew-count
 # and no-invented-state checks scoped to legacy contest assignments, since S3
 # adds duty-block assignments and may mark them replaced or cancelled.
-sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>39/" \
+sed -e "s/schemaname='csdm')<>35/schemaname='csdm')<>44/" \
     -e "s/write_mode<>'legacy' OR revision_no<>1)/write_mode<>'legacy' OR revision_no<1)/" \
     -e "s/IF (SELECT count(\*) FROM csdm.assignment)<>/IF (SELECT count(*) FROM csdm.assignment WHERE target_contest_id IS NOT NULL)<>/" \
     -e "s/EXISTS(SELECT 1 FROM csdm.assignment WHERE status<>'planned'/EXISTS(SELECT 1 FROM csdm.assignment WHERE target_contest_id IS NOT NULL AND status<>'planned'/" \

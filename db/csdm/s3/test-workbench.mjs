@@ -57,6 +57,7 @@ try {
   const shot = async name => { if (shots) await page.screenshot({ path: path.join(shots, `workbench-${name}.png`), fullPage: true }); };
   const status = () => page.locator('#status').innerText();
 
+  sql(`insert into csdm.registry_person(umpire_id, family_name, first_name, association_code) values (9001, 'SEARCHABLE', 'Umpire', 'KAZ') on conflict do nothing`);
   await page.goto(`${origin}/workbench.html`);
   await page.fill('#email', 'admin@example.test'); await page.fill('#password', password);
   await page.click('#loginForm button');
@@ -72,12 +73,21 @@ try {
   pass('W1 sign in, read a real PDF in the browser, store it through the upload function, receive it: six printed numbers to settle');
   await shot('1-numbers');
 
-  const who = { 28: 1, 4: 2, 10: 3, 24: 1, 3: 2, 1: 3 };
+  // Four app officials, one umpire found in the umpire database, one kept as printed.
+  const who = { 28: 1, 4: 2, 3: 2, 1: 3 };
   for (const [ref, id] of Object.entries(who)) await page.selectOption(`#aliases select[data-raw-key="${ref}"]`, String(id));
+  const row24 = page.locator('#aliases tr', { has: page.locator('select[data-raw-key="24"]') });
+  await row24.locator('input.wb-search').fill('searchable');
+  await page.waitForFunction(() => document.querySelector('#aliases select[data-raw-key="24"]').value === '1000009001', null, { timeout: 15000 })
+    .catch(async e => { console.error('DEBUG', await status(), errors, await page.locator('#aliases select[data-raw-key="24"]').innerHTML()); throw e; });
+  await page.click('#keepRest');
+  check(await page.locator('#aliases select[data-raw-key="10"]').inputValue() === 'printed', 'keep the rest as printed');
   await page.click('#approveAliases');
   await page.waitForFunction(() => !document.querySelector('#aliases select'));
   check(sql(`select count(*) from csdm.reference_alias where competition_id = 'synthetic-other'`) === '6', 'aliases approved');
-  pass('W2 six numbers settled in one approval; remembered for the competition');
+  check(sql(`select official_id from csdm.reference_alias where competition_id = 'synthetic-other' and raw_key = '24'`) === '1000009001', 'registry umpire');
+  check(sql(`select count(*) from csdm.printed_person p join csdm.reference_alias a on a.official_id = p.person_id where a.raw_key = '10' and a.competition_id = 'synthetic-other'`) === '1', 'kept as printed');
+  pass('W2 six numbers settled in one approval: app officials, an umpire found in the umpire database, one kept as printed; remembered for the competition');
 
   await page.click('#buildPlan');
   await page.waitForSelector('#blockers button[data-cell]');
@@ -94,6 +104,8 @@ try {
   await page.waitForSelector('#preview:not([hidden]) #changes table');
   check((await page.locator('#counts').innerText()).includes('officials assigned'), 'counts');
   check(await page.locator('#changes tbody tr').count() >= 4, 'changes listed');
+  const changes = await page.locator('#changes').innerText();
+  check(/as printed|umpire database/.test(changes) && !/official 1000|official 2000/.test(changes), 'names of people beyond the app shown');
   await shot('3-preview');
   await page.click('#approve');
   await page.waitForSelector('.wb-receipt');

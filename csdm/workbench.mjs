@@ -44,6 +44,11 @@ const db = window.supabase.createClient(cfg.url, cfg.anonKey);
 const functionsUrl = cfg.functionsUrl || `${cfg.url}/functions/v1`;
 
 let competitions = [], officials = new Map(), catalogue = null;
+// Everyone a number can be settled as: the app's officials, umpires of the
+// registry (the owner's umpire database) and people kept as printed. Filled
+// as names are needed; ids above 1e9 are not app officials.
+const people = new Map();
+let atCompetition = { competition: null, list: [] };
 let state = { competition: null, batch: null, revision: null, plan: null, file: null };
 
 async function api(fn, args) {
@@ -52,7 +57,26 @@ async function api(fn, args) {
   return data;
 }
 async function token() { return (await db.auth.getSession()).data.session?.access_token; }
-const officialName = id => officials.get(Number(id))?.name ?? `official ${id}`;
+const officialName = id => {
+  const p = people.get(Number(id));
+  if (!p) return `official ${id}`;
+  return p.kind === 'printed' ? `${p.name} (as printed)` : p.kind === 'registry' ? `${p.name}${p.association ? ` (${p.association})` : ''} · umpire database` : p.name;
+};
+const remember = list => { for (const x of list || []) people.set(Number(x.id), { name: x.name, association: x.association, kind: x.kind }); };
+// Names for ids the page has not seen yet (registry umpires, people kept as printed).
+async function ensureNames(ids) {
+  const missing = [...new Set(ids.map(Number).filter(n => n && !people.has(n)))];
+  if (!missing.length || !state.competition) return;
+  const r = await api('people', { competition: state.competition.id, ids: missing });
+  if (Array.isArray(r)) remember(r);
+}
+async function loadAtCompetition() {
+  if (atCompetition.competition === state.competition?.id) return atCompetition.list;
+  const r = await api('people', { competition: state.competition.id });
+  const list = Array.isArray(r) ? r.filter(x => x.kind === 'registry') : [];
+  remember(list); atCompetition = { competition: state.competition.id, list };
+  return list;
+}
 const busy = async (button, fn) => {
   button.disabled = true;
   try { await fn(); } catch (e) { say(e.message || String(e), true); } finally { button.disabled = false; }
@@ -71,6 +95,7 @@ async function start() {
   ]);
   if (c.error || o.error) { say('Could not load competitions or officials.', true); return; }
   competitions = c.data; officials = new Map(o.data.map(x => [x.id, x]));
+  remember(o.data.map(x => ({ id: x.id, name: x.name, association: x.association_code, kind: 'app' })));
   $('competition').replaceChildren(...competitions.map(x => new Option(`${x.name} (${x.starts_on} – ${x.ends_on})`, x.id)));
   try { catalogue = loadCompetitions(await (await fetch('csdm/competitions.json')).json()); } catch { catalogue = null; }
   await onCompetition();
@@ -144,11 +169,57 @@ function cellText(c) {
   const who = (c.officials || []).map(o => o.raw_name ? `${o.raw_name}${o.reference ? ` (#${o.reference})` : ''}` : `#${o.reference}`).join(', ');
   return `${id.local_time || 'untimed'} · ${id.resource_label || ''}${id.duty_kind ? ` · ${id.duty_kind}` : ''}${who ? ` · ${who}` : ''}`;
 }
-function officialSelect(selected) {
+const label = x => `${x.name}${x.association ? ` (${x.association})` : ''}`;
+function group(name, list, selected) {
+  const g = document.createElement('optgroup'); g.label = name;
+  for (const x of list) g.append(new Option(label(x), x.id, false, Number(x.id) === Number(selected)));
+  return g;
+}
+// One number: suggestions first, then the app's officials, the umpires the
+// registry assigns to this competition, a search of the whole registry, and
+// "keep as printed".
+function officialSelect(p, selected, atComp) {
   const s = document.createElement('select');
-  s.append(new Option('— choose the official —', ''));
-  for (const o of [...officials.values()].sort((a, b) => a.name.localeCompare(b.name))) s.append(new Option(`${o.name}${o.association_code ? ` (${o.association_code})` : ''}`, o.id, false, o.id === selected));
+  s.append(new Option('— choose —', ''));
+  const printedName = p.printed?.[0]?.name || `${p.provider === 'printed_ref' ? '#' : ''}${p.raw_key}`;
+  const keep = new Option(`Keep as printed: ${printedName}`, 'printed', false, selected === 'printed');
+  keep.dataset.name = printedName; keep.dataset.association = p.printed?.[0]?.association || '';
+  s.append(keep);
+  const sug = (p.suggestions || []).map(x => ({ id: x.official_id, name: x.name, association: x.association, kind: x.kind || 'app' }));
+  remember(sug);
+  if (sug.length) s.append(group('Suggested by the printed name', sug, selected));
+  s.append(group('TTR Log officials', [...officials.values()].sort((a, b) => a.name.localeCompare(b.name))
+    .map(o => ({ id: o.id, name: o.name, association: o.association_code })), selected));
+  if (atComp.length) s.append(group('Umpire database: at this competition', atComp, selected));
   return s;
+}
+// The suggestion to preselect: the only one, or the first when it ranks
+// above the rest (an app official, or the one umpire at this competition).
+function preferred(sug = []) {
+  if (sug.length === 1) return sug[0].official_id;
+  const tier = x => x.kind === 'app' || !x.kind ? 0 : x.at_competition ? 1 : 2;
+  if (sug.length > 1 && tier(sug[0]) < 2 && tier(sug[0]) < tier(sug[1])) return sug[0].official_id;
+  return null;
+}
+function searchBox(sel) {
+  const input = document.createElement('input');
+  input.type = 'search'; input.placeholder = 'Search the umpire database'; input.className = 'wb-search';
+  let timer;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      const q = input.value.trim();
+      sel.querySelector('optgroup[data-search]')?.remove();
+      if (q.length < 2) return;
+      const r = await api('people', { competition: state.competition.id, query: q });
+      if (!Array.isArray(r)) return say(explain(r), true);
+      remember(r);
+      const g = group(`Found for “${q}” (${r.length}${r.length === 50 ? '+' : ''})`, r, null); g.dataset.search = '1';
+      sel.insertBefore(g, sel.children[2] || null);
+      if (r.length) sel.value = String(r[0].id);
+    }, 300);
+  });
+  return input;
 }
 
 // resolve = false after a preview: re-resolving would send the batch back
@@ -163,41 +234,51 @@ async function refreshQueue(resolve = true) {
   $('settleSummary').textContent = blockers.length
     ? `${blockers.length} point(s) to settle before the changes can be previewed.`
     : 'Nothing is left open. Preview the changes.';
-  renderAliases(q); renderColumns(q); renderBlockers(q);
+  await renderAliases(q); renderColumns(q); renderBlockers(q);
   $('docLinks').innerHTML = q.documents.map(d => `<button type="button" data-doc="${esc(d.id)}">Open ${esc(d.original_name)}</button>`).join(' ');
   $('buildPlan').disabled = blockers.some(i => i.detail?.origin !== 'plan');
   say(blockers.length ? 'Read and stored. Settle the points below.' : 'Read and stored.');
 }
 
-function renderAliases(q) {
+async function renderAliases(q) {
   const box = $('aliases');
   const rows = q.alias_proposals.filter(p => p.code === 'V05_REF_MISSING');
   if (!rows.length) { box.replaceChildren(); return; }
   box.innerHTML = `<h3>Who is each number? (${rows.length})</h3>
-    <p class="muted">An approved answer is remembered for the whole competition: every cell with that number is settled at once.</p>
+    <p class="muted">An approved answer is remembered for the whole competition: every cell with that number is settled at once.
+      A number can be an official of TTR Log, an umpire of your umpire database, or kept as printed and sorted out later.</p>
     <div class="scroll"><table><thead><tr><th>Printed</th><th>Name on the page</th><th>Cells</th><th>Official</th></tr></thead><tbody></tbody></table></div>
     <div class="grid" style="margin-top:10px"><label>Reason<input id="aliasReason" value="Checked against the roster printed with the schedule"></label></div>
-    <div class="row" style="margin-top:10px"><button id="approveAliases">Approve the chosen answers</button></div>`;
+    <div class="row" style="margin-top:10px"><button id="approveAliases">Approve the chosen answers</button>
+      <button type="button" id="keepRest">Keep every unchosen number as printed</button></div>`;
+  const atComp = await loadAtCompetition().catch(() => []);
   const tbody = box.querySelector('tbody');
   for (const p of rows) {
     const tr = document.createElement('tr');
     const printed = (p.printed || []).map(x => `${x.name}${x.association ? ` (${x.association})` : ''}`).join('; ');
     tr.innerHTML = `<td>${p.provider === 'printed_ref' ? '#' : ''}${esc(p.raw_key)}</td><td class="wrap">${esc(printed) || '<span class="muted">not printed</span>'}</td><td>${p.cells}</td><td></td>`;
-    const sel = officialSelect(p.suggestions?.length === 1 ? p.suggestions[0].official_id : null);
+    const sel = officialSelect(p, preferred(p.suggestions), atComp);
     sel.dataset.rawKey = p.raw_key; sel.dataset.provider = p.provider;
-    tr.lastElementChild.append(sel);
+    tr.lastElementChild.append(sel, searchBox(sel));
     tbody.append(tr);
   }
   box.querySelector('#approveAliases').addEventListener('click', e => busy(e.target, async () => {
     const reason = box.querySelector('#aliasReason').value.trim();
-    const chosen = [...tbody.querySelectorAll('select')].filter(s => s.value)
-      .map(s => ({ raw_key: s.dataset.rawKey, provider: s.dataset.provider, official_id: Number(s.value), reason }));
-    if (!chosen.length || !reason) return say('Choose at least one official and give a reason.', true);
+    const chosen = [...tbody.querySelectorAll('select')].filter(s => s.value).map(s => {
+      const base = { raw_key: s.dataset.rawKey, provider: s.dataset.provider, reason };
+      if (s.value !== 'printed') return { ...base, official_id: Number(s.value) };
+      const o = s.selectedOptions[0];
+      return { ...base, as_printed: o.dataset.association ? { name: o.dataset.name, association: o.dataset.association } : { name: o.dataset.name } };
+    });
+    if (!chosen.length || !reason) return say('Choose at least one answer and give a reason.', true);
     const r = await api('approve_aliases', { competition: state.competition.id, aliases: chosen });
     if (r.status === 'ERROR') return say(explain(r), true);
     await refreshQueue();
     say(`${r.count} answer(s) approved.`);
   }));
+  box.querySelector('#keepRest').addEventListener('click', () => {
+    for (const s of tbody.querySelectorAll('select')) if (!s.value) s.value = 'printed';
+  });
 }
 
 function renderColumns(q) {
@@ -288,9 +369,16 @@ $('buildPlan').addEventListener('click', () => busy($('buildPlan'), async () => 
   if (r.status === 'WAITING_RESOLUTION') { await refreshQueue(); return say('The preview found conflicts. Settle them below.', true); }
   if (!r.plan) return say(explain(r), true);
   await refreshQueue(false);
+  await ensureNames(planIds(r.plan));
   showPlan(r, 'Changes to approve');
 }));
 
+// Every person id a plan names, for their names.
+const planIds = p => [
+  ...(p.assignments || []).flatMap(a => [a.official_id, a.replaces?.official_id]),
+  ...(p.cancellations || []).flatMap(c => (c.crew || []).map(x => x.official_id)),
+  ...(p.operations || []).flatMap(o => [o.before?.official_id, o.set?.official_id])
+].filter(Boolean);
 function showPlan(r, title) {
   state.plan = r; $('preview').hidden = false; $('receipt').replaceChildren(); $('retry').hidden = true;
   $('previewTitle').textContent = title;
@@ -382,6 +470,7 @@ $('history').addEventListener('click', e => {
     const r = await api('propose_reversal', { competition: state.competition.id, revision: Number(rev), reason });
     if (!r.plan) return say(explain(r), true);
     $('settle').hidden = true;
+    await ensureNames(planIds(r.plan));
     showPlan(r, `Undo revision ${rev}`);
   }));
 });

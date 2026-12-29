@@ -46,4 +46,26 @@ rel apply | tail -1
 CSDM_DISCARD_SHADOW=yes rel rollback | tail -1
 manifest > "$work/again"; cmp "$work/before" "$work/again"
 echo "PASS S7-5 apply again after rollback, and roll back again: public exact"
+
+# The upgrade path production takes: the release as shipped (up to 11),
+# switched on, then 12 added while it runs.
+CSDM_APPLY_UPTO=11 rel apply | tail -1
+test "$(q -c "select to_regclass('csdm.registry_person') is null")" = t
+docker exec -i "$c" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 -v on=true -v reason='rehearsal: running shadow' < db/csdm/release/gate.sql > /dev/null
+rel upgrade | tail -1
+rel upgrade > "$work/up2"; grep -q "already installed db/csdm/s3/12-people.sql" "$work/up2"
+test "$(q -c "select (select enabled from csdm.engine_gate) and to_regprocedure('csdm_api.people(text,text,bigint[])') is not null")" = t
+# The registry sync, from a stand-in core in a throwaway database: twice, same result.
+docker exec "$c" psql -X -q -U postgres -c "DROP DATABASE IF EXISTS umpires_rehearsal" -c "CREATE DATABASE umpires_rehearsal" 2>/dev/null
+docker exec -i "$c" psql -X -q -U postgres -d umpires_rehearsal -v ON_ERROR_STOP=1 < db/csdm/registry/fake-core.sql
+for i in 1 2; do SRC_CONTAINER="$c" SRC_DB=umpires_rehearsal DST_CONTAINER="$c" LINK=synthetic-cup=153 LINK_REASON='rehearsal' \
+  bash db/csdm/registry/sync-umpires.sh > "$work/sync"; done
+grep -q "SYNC PASS: 3 umpires in the registry, 2 event assignments, competitions linked: synthetic-cup = event 153 (2 assigned)" "$work/sync"
+test "$(q -c "select string_agg(name || '/' || coalesce(association_code,'-'), ';' order by person_id) from csdm.person where kind = 'registry'")" = "ZHOU Yi/CHN;O'BRIEN Mary, Ann/KAZ;KHAN/-"
+docker exec "$c" psql -X -q -U postgres -c "DROP DATABASE umpires_rehearsal"
+manifest > "$work/upgraded"; cmp "$work/before" "$work/upgraded"
+docker exec -i "$c" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 -v on=false -v reason='rehearsal: done' < db/csdm/release/gate.sql > /dev/null
+CSDM_DISCARD_SHADOW=yes rel rollback | tail -1
+manifest > "$work/final"; cmp "$work/before" "$work/final"
+echo "PASS S7-6 upgrade adds the people migration to a running release, twice is a no-op, the switch stays on; the registry sync loads the current association and assigned umpires, twice the same; public exact; rollback still clean"
 echo "S7 REHEARSAL PASS"
