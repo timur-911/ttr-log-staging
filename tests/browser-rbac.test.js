@@ -89,6 +89,19 @@ function schedulePdf(){
   await p.locator('#schDays button').nth(2).click();assert.equal(await p.locator('#schDays .active').getAttribute('data-day'),'2026-12-03');assert.deepEqual(await p.locator('#schGrid tbody tr').last().locator('.sch-match').allTextContents(),Array(4).fill('Teams to be confirmed'));assert.equal(await p.locator('#schGrid tbody tr').last().locator('.sch-role').first().textContent(),'U');
   const r=await p.evaluate(async()=>{const api=window.stagingDB.schema('csdm_api');return [(await api.rpc('schedule',{competition:'demo-open'})).data.code,(await api.rpc('publish_schedule',{competition:'demo-open',published:true})).data.code];});assert.deepEqual(r,['NOT_FOUND','V12_AUTH_DENIED']);
  });
+ await scenario('S05','Match official enters teams, admin corrects, stale entry refused, observer cannot',async p=>{
+  const slot=n=>p.locator('#schGrid tbody tr').last().locator('td').nth(n),openDay=async()=>{await ready(p,'schedule');await p.locator('#schDays button').nth(2).click();};
+  const put=async(n,a,b)=>{await slot(n).locator('.sch-enter').click();await slot(n).locator('input').nth(0).fill(a);await slot(n).locator('input').nth(1).fill(b);await slot(n).locator('.primary').click();};
+  await login(p,'mo','schedule.html');await openDay();await put(0,'jpn','JPN');await waitText(p,'#status',/two different team codes/);assert.equal(await slot(0).locator('input').first().inputValue(),'jpn','typed text kept');
+  await slot(0).locator('input').nth(1).fill('kor');await slot(0).locator('.primary').click();await waitText(p,'#schGrid tbody tr:last-child td .sch-match',/^JPN-KOR$/);assert.match(await slot(0).locator('.sch-by').textContent(),/^Entered by DEMO Match Official, /);assert.equal(await p.locator('#schDays .active').getAttribute('data-day'),'2026-12-03');
+  await slot(1).locator('.sch-enter').click();await slot(1).getByText('Cancel').click();assert.equal(await slot(1).locator('.sch-match').textContent(),'Teams to be confirmed');
+  await p.locator('#logout').click();await visible(p,'#login');await login(p,'admin','schedule.html');await openDay();await slot(0).locator('.sch-enter').click();
+  await p.evaluate(()=>window.stagingDB.schema('csdm_api').rpc('enter_match',{competition:'demo-cup',duty:'2026-12-03-18:30-1',tie:'CHN-IND',seen:'JPN-KOR'}));
+  await slot(0).locator('input').nth(0).fill('AAA');await slot(0).locator('.primary').click();await waitText(p,'#status',/just been changed to CHN-IND/);assert.equal(await slot(0).locator('.sch-match').textContent(),'CHN-IND');
+  await slot(0).locator('.sch-enter').click();await slot(0).getByText('Remove').click();await waitText(p,'#schGrid tbody tr:last-child td .sch-match',/to be confirmed/);await put(0,'CHN','JPN');await waitText(p,'#schGrid tbody tr:last-child td .sch-match',/^CHN-JPN$/);
+  await p.locator('#logout').click();await visible(p,'#login');await login(p,'observer','schedule.html');await openDay();assert.equal(await slot(0).locator('.sch-match').textContent(),'CHN-JPN');assert.equal(await p.locator('.sch-enter').count(),0);
+  assert.equal(await p.evaluate(async()=>(await window.stagingDB.schema('csdm_api').rpc('enter_match',{competition:'demo-cup',duty:'2026-12-03-18:30-1',tie:'AAA-BBB',seen:'CHN-JPN'})).data.code),'V12_AUTH_DENIED');
+ });
  await scenario('S02','Administrator publishes and withdraws a schedule',async p=>{
   await login(p,'admin','schedule.html');await ready(p,'schedule');await p.locator('#schTournament').selectOption('demo-open');await waitText(p,'#schState',/^Not published/);
   await p.locator('#schPublish').click();await waitText(p,'#schState',/^Published/);assert.equal(await p.locator('#schTournament').inputValue(),'demo-open');

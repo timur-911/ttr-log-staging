@@ -64,19 +64,30 @@ function validateReview(r){
 }
 // Imported schedules (csdm_api on the real site): synthetic crews, no real people.
 const importedOfficials=['Demo Umpire Aldan','Demo Umpire Berik','Demo Umpire Chen','Demo Umpire Dita','Demo Umpire Emre','Demo Umpire Farah','Demo Umpire Goran','Demo Umpire Hana','Demo Umpire Ivo','Demo Umpire Jun','Demo Umpire Kemal','Demo Umpire Lina'].map((name,i)=>({name,association:['AAA','BBB','CCC','DDD','ZZZ'][i%5]}));
-const importedDuties=(dates,times,tables)=>dates.flatMap((date,d)=>[...times.flatMap((time,t)=>Array.from({length:tables},(_,k)=>{const p=i=>importedOfficials[(d*5+t*tables*3+k*3+i)%importedOfficials.length],pair=[['AAA','BBB'],['CCC','DDD'],['AAA','CCC'],['BBB','DDD']][(d+t+k)%4].join('-');return {date,time,kind:'table_crew',place:{kind:'table',label:'Table '+(k+1),table_number:k+1},match:d===dates.length-1&&t===times.length-1?null:{tie:pair,round:d===dates.length-1?'Semifinal':'Group '+(k%2+1)},crew:[{role:'U',...p(0)},{role:'AU',...p(1)},...(k%2?[]:[{role:'RESERVE',...p(2)}])]};})),{date,time:times[0],kind:'call_area',place:{kind:'area',label:'Call area',table_number:null},match:null,crew:[{role:'CALL_AREA',...importedOfficials[(d*5+11)%importedOfficials.length]}]}]);
+const importedDuties=(dates,times,tables)=>dates.flatMap((date,d)=>[...times.flatMap((time,t)=>Array.from({length:tables},(_,k)=>{const p=i=>importedOfficials[(d*5+t*tables*3+k*3+i)%importedOfficials.length],pair=[['AAA','BBB'],['CCC','DDD'],['AAA','CCC'],['BBB','DDD']][(d+t+k)%4].join('-');return {code:date+'-'+time+'-'+(k+1),date,time,kind:'table_crew',place:{kind:'table',label:'Table '+(k+1),table_number:k+1},match:d===dates.length-1&&t===times.length-1?null:{tie:pair,round:d===dates.length-1?'Semifinal':'Group '+(k%2+1)},crew:[{role:'U',...p(0)},{role:'AU',...p(1)},...(k%2?[]:[{role:'RESERVE',...p(2)}])]};})),{date,time:times[0],kind:'call_area',place:{kind:'area',label:'Call area',table_number:null},match:null,crew:[{role:'CALL_AREA',...importedOfficials[(d*5+11)%importedOfficials.length]}]}]);
 const imported=[
  {id:'demo-cup',name:'Demo Team Cup 2026',starts_on:'2026-12-01',ends_on:'2026-12-03',timezone:'Asia/Shanghai',updated_at:'2026-11-30T08:00:00Z',published:true,duties:importedDuties(['2026-12-01','2026-12-02','2026-12-03'],['10:00','14:00','18:30'],4)},
  {id:'demo-open',name:'Demo Open 2025',starts_on:'2025-10-11',ends_on:'2025-10-12',timezone:'Asia/Kolkata',updated_at:'2025-10-10T08:00:00Z',published:false,duties:importedDuties(['2025-10-11','2025-10-12'],['11:00','17:00'],2)}
 ];
 const importedPublished=()=>({...Object.fromEntries(imported.map(x=>[x.id,x.published])),...get('schedule-published',{})});
+const demoPeople={'demo-admin':'a5f52d14c3fc8186621560096e5d59e6244a40efd78c497223a37d64a98103e3','demo-admin2':'02e5006e487986793488a3fa4cc44bb4a1eed16f5a573b1e371f82f7f1a3a81d','demo-match-official':'b6143acaa4607f993405c4eb666c0cb69b8638c101b13680e26ad819ef875725','demo-match-official2':'2a7f03a36735fb0724a05b358dc8182f9c22101c4e74d55bec083ecf1563e653'};
 function importedRpc(name,args={}){
  const no=(code,message)=>ok({status:'ERROR',code,message});
  if(!session()||!actor())return no('V12_AUTH_DENIED','Sign in with a site role');
  const flags=importedPublished(),view=({duties,...x})=>({...x,published:flags[x.id]}),seen=x=>flags[x.id]||admin();
  if(name==='schedules')return ok(clone(imported.filter(seen).map(x=>{const {updated_at,...r}=view(x);return r;})));
  const x=imported.find(i=>i.id===args.competition);
- if(name==='schedule')return x&&seen(x)?ok(clone({...view(x),duties:x.duties})):no('NOT_FOUND','No published schedule for this tournament');
+ const entered=get('entered-matches',{}),slot=d=>{const e=d.code&&entered[x.id+'|'+d.code];return e?{...d,match:{...d.match,tie:e.tie},entered:{at:e.at,person:e.person,role:e.role}}:{...d,entered:null};};
+ if(name==='schedule')return x&&seen(x)?ok(clone({...view(x),can_enter:writer(),duties:x.duties.map(slot)})):no('NOT_FOUND','No published schedule for this tournament');
+ if(name==='enter_match'){
+  if(!writer())return no('V12_AUTH_DENIED','Teams are entered by administrators and match officials');
+  const d=x&&seen(x)&&x.duties.find(d=>d.code===args.duty);if(!d)return no('NOT_FOUND','This table and time is no longer in the schedule');
+  const tie=args.tie?String(args.tie).replace(/\s/g,'').toUpperCase():null,now=slot(d).match?.tie||null;
+  if(tie&&(!/^[A-Z]{3}\d?-[A-Z]{3}\d?$/.test(tie)||tie.split('-')[0]===tie.split('-')[1]))return no('V01_BAD_SCOPE','Enter two different team codes, such as JPN and KOR');
+  if(now!==(args.seen||null))return no('V11_STALE_PLAN','The teams here have just been changed to '+(now||'not known')+'; check them and try again');
+  const key=x.id+'|'+d.code;if(!tie)delete entered[key];else if(tie!==now)entered[key]={tie,at:new Date().toISOString(),role:actor().role,person:demoPeople[actor().user_id]||null};
+  set('entered-matches',entered);return ok({duty:d.code,tie:slot(d).match?.tie||null});
+ }
  if(name==='publish_schedule'){if(!admin())return no('V12_AUTH_DENIED','Administrators only');if(!x)return no('NOT_FOUND','No such schedule');set('schedule-published',{...get('schedule-published',{}),[x.id]:args.published===true});return ok({status:'OK',id:x.id,published:args.published===true});}
  return fail('Unknown demo RPC','PGRST202');
 }
