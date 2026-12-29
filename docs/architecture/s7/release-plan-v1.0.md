@@ -115,3 +115,17 @@ old alias kept in `alias_withdrawn`) settle an open V14. Workbench: a section
 Production: `release.sh upgrade` (applies 13 only; 46 tables).
 Evidence: suite 109 PASS (T1–T3, W7 in the browser), rehearsal S7-1…S7-6 PASS,
 and upgrade from the release as installed (up to 12) applying 13 alone.
+
+## 9. Upgrade: tournaments of the engine's own (migration 14)
+
+The import page offered only `public.competitions` (one: Chengdu 2026). Past
+tournaments, such as the 2025 Asian Championships in Bhubaneswar, are now
+added in `csdm.competition` alone (with their own `competition_state`), from
+the page or `csdm_api.add_competition`. Every read of a competition's name,
+dates or time zone (resolve, plan, commit, retention) goes through the view
+`csdm.competition_any`. `public` is not written. Retention applies as to any
+competition: the PDF of a past tournament is due for deletion three days after
+its end, so right away; the imported schedule stays.
+Production: `release.sh upgrade` (applies 14; 47 tables).
+Evidence: suite 113 PASS (C1, C2, W8), rehearsal S7-1…S7-6 PASS, and upgrade
+from the release as installed (up to 13) applying 14 alone.

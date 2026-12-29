@@ -94,9 +94,11 @@ async function start() {
     db.from('officials').select('id,name,association_code').order('name')
   ]);
   if (c.error || o.error) { say('Could not load competitions or officials.', true); return; }
-  competitions = c.data; officials = new Map(o.data.map(x => [x.id, x]));
+  // The app's competitions and the tournaments added here, when the engine answers.
+  const all = await api('competitions').catch(() => null);
+  competitions = Array.isArray(all) ? all : c.data; officials = new Map(o.data.map(x => [x.id, x]));
   remember(o.data.map(x => ({ id: x.id, name: x.name, association: x.association_code, kind: 'app' })));
-  $('competition').replaceChildren(...competitions.map(x => new Option(`${x.name} (${x.starts_on} – ${x.ends_on})`, x.id)));
+  fillCompetitions();
   try { catalogue = loadCompetitions(await (await fetch('csdm/competitions.json')).json()); } catch { catalogue = null; }
   await onCompetition();
   say('');
@@ -110,11 +112,33 @@ $('loginForm').addEventListener('submit', async e => {
 });
 $('signOut').addEventListener('click', async () => { await db.auth.signOut(); location.reload(); });
 
+function fillCompetitions(selected) {
+  $('competition').replaceChildren(...competitions.map(x => new Option(`${x.name} (${x.starts_on} – ${x.ends_on})${x.source === 'engine' ? ' · added here' : ''}`, x.id, false, x.id === selected)));
+}
+$('addCompOpen').addEventListener('click', e => {
+  e.preventDefault(); $('addComp').hidden = false;
+  if (!$('acZones').children.length && Intl.supportedValuesOf) $('acZones').replaceChildren(...Intl.supportedValuesOf('timeZone').map(z => new Option(z)));
+  $('acName').focus();
+});
+$('acCancel').addEventListener('click', () => { $('addComp').hidden = true; });
+$('acSave').addEventListener('click', () => busy($('acSave'), async () => {
+  const args = { name: $('acName').value.trim(), starts_on: $('acStart').value, ends_on: $('acEnd').value, timezone: $('acZone').value.trim(), reason: $('acReason').value.trim() };
+  if (!args.name || !args.starts_on || !args.ends_on || !args.timezone || !args.reason) return say('Fill in the name, both days, the time zone and a reason.', true);
+  const r = await api('add_competition', args);
+  if (r.status === 'ERROR') return say(`${r.message || explain(r)} (${r.code})`, true);
+  const all = await api('competitions');
+  if (Array.isArray(all)) competitions = all;
+  fillCompetitions(r.id); $('addComp').hidden = true; $('dutyDate').value = '';
+  await onCompetition();
+  say(`Added: ${args.name}.`);
+}));
+
 async function onCompetition() {
   state.competition = competitions.find(x => x.id === $('competition').value) || null;
   if (state.competition) {
     $('dutyDate').min = state.competition.starts_on; $('dutyDate').max = state.competition.ends_on;
-    if (!$('dutyDate').value) $('dutyDate').value = state.competition.starts_on;
+    const d = $('dutyDate').value;
+    if (!d || d < state.competition.starts_on || d > state.competition.ends_on) $('dutyDate').value = state.competition.starts_on;
   }
   await loadHistory();
 }

@@ -42,7 +42,8 @@ td.wrap{white-space:normal}
     <section id="choose">
       <h2 class="wb-step"><b>1</b> Document</h2>
       <div class="grid">
-        <label>Competition<select id="competition" required></select></label>
+        <label>Competition<select id="competition" required></select>
+          <small class="muted"><a href="#" id="addCompOpen">Add a tournament that is not listed</a></small></label>
         <label>Date of these duties<input type="date" id="dutyDate" required></label>
         <label>Issued by<input id="issuer" placeholder="e.g. referee office" maxlength="100" required>
           <small class="muted">How columns are read is remembered per issuer.</small></label>
@@ -50,6 +51,17 @@ td.wrap{white-space:normal}
           <option value="PATCH">Only what it lists (changes nothing it omits)</option>
           <option value="SNAPSHOT">The whole day (duties it omits are proposed for cancellation)</option>
         </select></label>
+      </div>
+      <div id="addComp" class="wb-drop" style="margin-top:12px" hidden>
+        <p class="muted">For a tournament the TTR Log app does not have, such as a past one. It is kept with the imported schedules only; the app's list is not changed.</p>
+        <div class="grid">
+          <label>Name<input id="acName" maxlength="200" placeholder="e.g. ITTF-ATTU Asian Championships Bhubaneswar"></label>
+          <label>First day<input type="date" id="acStart"></label>
+          <label>Last day<input type="date" id="acEnd"></label>
+          <label>Time zone<input id="acZone" list="acZones" placeholder="e.g. Asia/Kolkata"><datalist id="acZones"></datalist></label>
+          <label>Reason<input id="acReason" value="Tournament not in the app; schedules kept by the owner"></label>
+        </div>
+        <div class="row" style="margin-top:10px"><button id="acSave">Add the tournament</button><button type="button" id="acCancel">Cancel</button></div>
       </div>
       <div class="grid" style="margin-top:12px">
         <div><label for="scheduleFile">Duty schedule (PDF, up to 15 MB)</label>

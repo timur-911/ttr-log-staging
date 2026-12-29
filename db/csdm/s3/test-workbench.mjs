@@ -158,6 +158,19 @@ try {
   check(sql(`select official_id from csdm.alias_withdrawn where competition_id = 'synthetic-other' and raw_key = '3'`) === '2', 'old answer kept');
   pass('W7 a name printed differently from the person chosen: "same person" from the page, and "someone else" (kept as printed) with the old answer kept');
 
+  // A tournament the app does not have, added from the page and chosen.
+  await page.click('#addCompOpen');
+  await page.fill('#acName', 'Synthetic Past Open'); await page.fill('#acStart', '2025-10-11'); await page.fill('#acEnd', '2025-10-19');
+  await page.fill('#acZone', 'Asia/Kolkata');
+  await page.click('#acSave');
+  await page.waitForFunction(() => document.getElementById('competition').value === 'synthetic-past-open-2025');
+  check(await page.inputValue('#dutyDate') === '2025-10-11', 'date moved into the new tournament');
+  check(sql(`select timezone from csdm.competition where competition_id = 'synthetic-past-open-2025'`) === 'Asia/Kolkata', 'tournament stored');
+  check(sql(`select count(*) from public.competitions where id = 'synthetic-past-open-2025'`) === '0', 'public untouched');
+  await page.click('#addCompOpen'); await page.click('#acSave');
+  await page.waitForFunction(() => /already exists/.test(document.getElementById('status').textContent));
+  pass('W8 a tournament the app does not have is added from the page, in the engine only, and chosen; a second one with the same name is refused');
+
   // A non-admin gets nothing but the notice.
   const other = await browser.newPage();
   const mo = sql("select id from auth.users where email = 'match-official@example.test'");

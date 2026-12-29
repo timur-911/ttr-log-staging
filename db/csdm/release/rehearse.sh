@@ -53,7 +53,7 @@ CSDM_APPLY_UPTO=11 rel apply | tail -1
 test "$(q -c "select to_regclass('csdm.registry_person') is null")" = t
 docker exec -i "$c" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 -v on=true -v reason='rehearsal: running shadow' < db/csdm/release/gate.sql > /dev/null
 rel upgrade | tail -1
-rel upgrade > "$work/up2"; grep -q "already installed db/csdm/s3/12-people.sql" "$work/up2"; grep -q "already installed db/csdm/s3/13-alias-names.sql" "$work/up2"
+rel upgrade > "$work/up2"; grep -q "already installed db/csdm/s3/12-people.sql" "$work/up2"; grep -q "already installed db/csdm/s3/13-alias-names.sql" "$work/up2"; grep -q "already installed db/csdm/s3/14-competitions.sql" "$work/up2"
 test "$(q -c "select (select enabled from csdm.engine_gate) and to_regprocedure('csdm_api.people(text,text,bigint[])') is not null")" = t
 # The registry sync, from a stand-in core in a throwaway database: twice, same result.
 docker exec "$c" psql -X -q -U postgres -c "DROP DATABASE IF EXISTS umpires_rehearsal" -c "CREATE DATABASE umpires_rehearsal" 2>/dev/null
