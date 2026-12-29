@@ -6,6 +6,7 @@
 
 import { configureWorker, pageItemsFromFile, sha256Hex } from './pdf-browser.mjs';
 import { readSchedule } from './read-schedule.mjs';
+import { printedDate } from './printed-date.mjs';
 import { readRoster, groupIndex } from './roster-extract.mjs';
 import { buildEnvelope } from './envelope.mjs';
 import { loadCompetitions, isTeamEvent, usesVideoReview } from './competitions.mjs';
@@ -37,6 +38,7 @@ const DUTY_KINDS = [
 
 if (!cfg.url || !cfg.anonKey) {
   say('This copy of the site is not connected to a database, so the workbench cannot be used here. Use Schedule preview to read a file without saving it.', true);
+  throw new Error('workbench not configured');
   throw new Error('workbench not configured');
 }
 configureWorker('vendor/pdf.worker.min.js');
@@ -146,6 +148,17 @@ $('competition').addEventListener('change', onCompetition);
 const ready = () => { $('read').disabled = !($('scheduleFile').files.length && $('issuer').value.trim() && $('dutyDate').value); };
 for (const id of ['scheduleFile', 'issuer', 'dutyDate']) $(id).addEventListener('input', ready);
 $('scheduleFile').addEventListener('change', ready);
+// The date printed in the schedule's header fills the date field, so a new day is not stored under the last one.
+const fmtDay = d => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+$('scheduleFile').addEventListener('change', async () => {
+  const file = $('scheduleFile').files[0], comp = state.competition;
+  if (!file || !comp) return;
+  const d = printedDate(await pageItemsFromFile(file).catch(() => null));
+  if (!d) return;
+  if (d < comp.starts_on || d > comp.ends_on) return say(`“${file.name}” is dated ${fmtDay(d)}, outside this tournament (${fmtDay(comp.starts_on)} – ${fmtDay(comp.ends_on)}). Check the tournament.`, true);
+  if ($('dutyDate').value !== d) { $('dutyDate').value = d; ready(); }
+  say(`“${file.name}”: date set to ${fmtDay(d)}, as printed in the file.`);
+});
 // Drag and drop: onto either box, or anywhere on the page for the schedule.
 const pdfs = dt => [...(dt?.files || [])].filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
 function putFiles(input, files) {
@@ -177,6 +190,8 @@ $('read').addEventListener('click', () => busy($('read'), async () => {
   const roster = { entries: new Map(readRoster(pages).entries) };
   for (const rf of $('rosterFile').files) for (const [ref, entry] of readRoster(await pageItemsFromFile(rf)).entries) if (!roster.entries.has(ref)) roster.entries.set(ref, entry);
   roster.groups = groupIndex(roster);
+  const printed = printedDate(pages);
+  if (printed && printed !== $('dutyDate').value) return say(`The file is dated ${fmtDay(printed)}, but the date chosen is ${fmtDay($('dutyDate').value)}. Set the date to the one printed, or choose the right file.`, true);
   const cells = doc.blocks.reduce((a, b) => a + b.assignments.length, 0);
   if (!cells) return say('No duties were read in this file. Check that it is a duty schedule.', true);
   const sha256 = await sha256Hex(file);

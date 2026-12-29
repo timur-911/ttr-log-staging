@@ -18,6 +18,15 @@ const ok = (name, value) => { assert.ok(value, name); n++; };
 (async () => {
   const grid = await import(path.join('file://', __dirname, '../csdm/grid-extract.mjs'));
   const roster = await import(path.join('file://', __dirname, '../csdm/roster-extract.mjs'));
+  const { printedDate } = await import(path.join('file://', __dirname, '../csdm/printed-date.mjs'));
+  const pd = text => printedDate([{ items: [{ text }] }]);
+  check('printed date: header of the Asian Team Championships', pd('Day One, Saturday, 11th October, 2025'), '2025-10-11');
+  check('printed date: short month', pd('Sunday 12 Oct 2025'), '2025-10-12');
+  check('printed date: month first', pd('October 13, 2025'), '2025-10-13');
+  check('printed date: ISO', pd('Day 4 2025-10-14'), '2025-10-14');
+  check('printed date: impossible day', pd('31 Feb 2025'), null);
+  check('printed date: two different dates', pd('12 Oct 2025 and 13 Oct 2025'), null);
+  check('printed date: none', pd('Table 1 Table 2'), null);
 
   // --- A. numeric grid with the roster beside it -------------------------
   {
