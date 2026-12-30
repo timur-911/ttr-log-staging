@@ -3,6 +3,8 @@
 #
 #   purge-competition.sh export <competition_id>     copy only: every csdm row of it, as CSV, into a .tar.gz
 #   purge-competition.sh purge  <competition_id>     copy, then delete (purge-competition.sql)
+#   purge-competition.sh imports <competition_id>    copy, then remove only its document imports and return a
+#                                                    tournament of the app to its baseline (purge-imports.sql)
 #
 # Target as for release.sh: CSDM_CONTAINER or CSDM_DB_URL. For purge also
 # CSDM_CONFIRM=<the container name or the DB host> and CSDM_PURGE=<competition_id>,
@@ -13,7 +15,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 cmd="${1:-}"; comp="${2:-}"
-[ -n "$comp" ] && [[ "$comp" =~ ^[a-z0-9][a-z0-9-]{2,62}$ ]] || { echo "usage: purge-competition.sh export|purge <competition_id>" >&2; exit 2; }
+[ -n "$comp" ] && [[ "$comp" =~ ^[a-z0-9][a-z0-9-]{2,62}$ ]] || { echo "usage: purge-competition.sh export|purge|imports <competition_id>" >&2; exit 2; }
 if [ -n "${CSDM_CONTAINER:-}" ]; then
   target="$CSDM_CONTAINER"
   psql_() { docker exec -i "$CSDM_CONTAINER" psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 "$@"; }
@@ -49,5 +51,13 @@ case "$cmd" in
     echo "tournament rows left: $left (0 when removed, 1 when kept)"
     echo "Now delete the folder $comp in the Storage bucket csdm-sources (Supabase dashboard)."
     ;;
-  *) echo "usage: purge-competition.sh export|purge <competition_id>" >&2; exit 2 ;;
+  imports)
+    [ "${CSDM_CONFIRM:-}" = "$target" ] || { echo "Refusing: set CSDM_CONFIRM=$target to purge on $target" >&2; exit 2; }
+    [ "${CSDM_PURGE:-}" = "$comp" ] || { echo "Refusing: set CSDM_PURGE=$comp to purge it" >&2; exit 2; }
+    export_copy
+    psql_ -v comp="$comp" < db/csdm/release/purge-imports.sql 2>&1 | sed -n -e 's/^NOTICE:  //p' -e '/ERROR/p'
+    echo "revision now: $(psql_ -At -c "select revision_no from csdm.competition_state where competition_id = '$comp'")"
+    echo "Now delete the folder $comp in the Storage bucket csdm-sources (Supabase dashboard)."
+    ;;
+  *) echo "usage: purge-competition.sh export|purge|imports <competition_id>" >&2; exit 2 ;;
 esac
